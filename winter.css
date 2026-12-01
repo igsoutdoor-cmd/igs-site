@@ -101,7 +101,9 @@
 .winter-snow[hidden],.winter-hat[hidden]{display:none}
 
 @media(max-width:560px){
-  .winter-toggle{left:.9rem;bottom:4.4rem}
+  /* Match the center of the 46px WhatsApp button at bottom: .9rem. */
+  .winter-toggle{left:.9rem;bottom:calc(.9rem + 1px)}
+  body:has(.winter-toggle) .hero-foot{bottom:4.25rem}
 }
 
 @media(prefers-reduced-motion:reduce){
