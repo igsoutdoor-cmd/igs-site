@@ -25,7 +25,7 @@
   hat.setAttribute('aria-hidden', 'true');
   hat.append(document.createElement('span'));
   const header = document.querySelector('.site-header');
-  header?.querySelector('.logo-brand')?.append(hat);
+  header?.querySelector('.logo-brand .brand-crop')?.append(hat);
 
   const garland = document.createElement('div');
   garland.className = 'winter-garland';
