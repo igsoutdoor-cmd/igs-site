@@ -94,3 +94,18 @@
 .ed-split h2{font-size:clamp(1.9rem,2.8vw,2.6rem)}
 @media(max-width:760px){.ed-split{grid-template-columns:1fr;gap:2rem}.editorial-article .ed-split .ed-photo img{height:320px}}
 @media(max-width:560px){.ed-photos--compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.editorial-article .ed-photos--compact img{height:clamp(210px,58vw,260px)}.ed-photos--compact figcaption{font-size:.72rem}.editorial-article .ed-split .ed-photo img{height:260px}}
+
+/* Match photo pairs to the article width and keep their frames aligned. */
+.ed-photos--wide{
+  gap:clamp(1rem,2vw,1.25rem);
+  margin-block:clamp(2rem,4vw,3rem);
+}
+
+.editorial-article .ed-photos--wide .ed-photo img{
+  height:auto;
+  aspect-ratio:5 / 4;
+}
+
+@media(max-width:560px){
+  .ed-photos--wide{gap:1.5rem}
+}
