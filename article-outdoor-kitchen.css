@@ -1,0 +1,57 @@
+.editorial-article #checklist .ed-checklist li{
+  border-bottom-color:#ffffff32;
+}
+
+.editorial-article #checklist .ed-checklist li::before{
+  color:#d1b278;
+}
+
+.kitchen-zones-layout{
+  margin-block:2rem 0;
+}
+
+.kitchen-zones-layout .ed-checklist{
+  margin:0;
+}
+
+.editorial-article .kitchen-zones-layout .ed-photo img{
+  height:auto;
+  aspect-ratio:5 / 4;
+}
+
+.editorial-article .kitchen-shelter-layout .ed-photo img{
+  height:auto;
+  aspect-ratio:3 / 4;
+}
+
+.kitchen-shelter-layout{
+  align-items:start;
+  row-gap:1.5rem;
+}
+
+.kitchen-shelter-layout .ed-chapter p:last-child,
+.kitchen-shelter-layout .ed-checklist{
+  margin-bottom:0;
+}
+
+.kitchen-shelter-layout .ed-band{
+  min-width:0;
+  margin:0;
+  padding:clamp(1.25rem,3vw,2rem);
+}
+
+@media(min-width:761px){
+  .kitchen-shelter-layout{
+    grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+    grid-template-rows:auto 1fr;
+  }
+
+  .kitchen-shelter-layout .ed-photo{
+    grid-column:2;
+    grid-row:1 / span 2;
+  }
+
+  .kitchen-shelter-layout .ed-band{
+    grid-column:1;
+  }
+}
