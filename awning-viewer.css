@@ -69,6 +69,7 @@
   position:relative;
   min-width:0;
   min-height:clamp(430px,44vw,665px);
+  overflow:hidden;
   background:radial-gradient(ellipse at 48% 38%,#fcfbf6 7%,#e5dfd2 100%);
 }
 

@@ -102,6 +102,8 @@ function initViewer(section) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const stackedViewer = matchMedia('(max-width: 900px)');
   let index = 0;
+  let requestedIndex = 0;
+  let slide;
   let renderer;
   let activeModel;
   let progress = 1;
@@ -238,8 +240,8 @@ function initViewer(section) {
     requestRender();
   }
 
-  function select(next) {
-    index = (next + models.length) % models.length;
+  function showModel(next) {
+    index = next;
     updateDescription();
     if (!renderer) return;
     transition = null;
@@ -253,6 +255,39 @@ function initViewer(section) {
     prepareFinishPicker();
     action.textContent = t(labels.close);
     resetView();
+  }
+
+  function select(next) {
+    requestedIndex = (next + models.length) % models.length;
+    if (!renderer || reducedMotion.matches || typeof canvas.animate !== 'function') {
+      slide?.cancel();
+      slide = null;
+      if (index !== requestedIndex) showModel(requestedIndex);
+      return;
+    }
+    if (slide || index === requestedIndex) return;
+
+    const direction = Math.sign(requestedIndex - index);
+    slide = canvas.animate([
+      { transform: 'translateX(0)', opacity: 1 },
+      { transform: `translateX(${-direction * 18}%)`, opacity: 0 }
+    ], { duration: 125, easing: 'cubic-bezier(.55, 0, .9, .55)', fill: 'forwards' });
+    slide.onfinish = () => {
+      const entryDirection = Math.sign(requestedIndex - index) || -direction;
+      if (index !== requestedIndex) {
+        showModel(requestedIndex);
+        renderer.render(scene, camera);
+      }
+      slide.cancel();
+      slide = canvas.animate([
+        { transform: `translateX(${entryDirection * 18}%)`, opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1 }
+      ], { duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+      slide.onfinish = () => {
+        slide = null;
+        select(requestedIndex);
+      };
+    };
   }
 
   function toggleAwning() {
@@ -289,11 +324,11 @@ function initViewer(section) {
 
   tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i)));
   section.querySelector('.awning-model-tabs').addEventListener('keydown', event => {
-    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: models.length - 1 }[event.key];
+    const next = { ArrowLeft: requestedIndex - 1, ArrowRight: requestedIndex + 1, Home: 0, End: models.length - 1 }[event.key];
     if (next === undefined) return;
     event.preventDefault();
     select(next);
-    tabs[index].focus();
+    tabs[requestedIndex].focus();
   });
   updateDescription();
 
@@ -321,7 +356,10 @@ function initViewer(section) {
   controls.maxDistance = 16;
   controls.zoomSpeed = 0.65;
   controls.addEventListener('change', requestRender);
-  reducedMotion.addEventListener('change', () => { controls.enableDamping = !reducedMotion.matches; });
+  reducedMotion.addEventListener('change', () => {
+    controls.enableDamping = !reducedMotion.matches;
+    if (reducedMotion.matches && slide) select(requestedIndex);
+  });
   scene.add(makeShadow());
 
   canvas.addEventListener('keydown', event => {
@@ -337,6 +375,7 @@ function initViewer(section) {
     event.preventDefault();
     renderer = null;
     if (frame) cancelAnimationFrame(frame);
+    select(requestedIndex);
     showFallback();
   });
   new ResizeObserver(() => { if (renderer) resize(); }).observe(stage);
@@ -357,7 +396,7 @@ function initViewer(section) {
   action.hidden = false;
   viewActions.hidden = false;
   resize();
-  select(0);
+  showModel(0);
   section.dataset.ready = 'true';
 }
 
