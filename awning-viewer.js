@@ -67,7 +67,6 @@ const labels = {
   fabricFinish: ['Ткань Sauleda', 'Sauleda матасы', 'Sauleda fabric'],
   solid: ['Однотонные', 'Бір түсті', 'Solid'],
   striped: ['Полосатые', 'Жолақты', 'Striped'],
-  colorNote: ['Оттенки на экране ориентировочные.', 'Экрандағы реңктер шамамен көрсетілген.', 'On-screen colours are approximate.'],
   fallback: ['3D недоступно в этом браузере. Ниже есть фото и видео маркиз.', 'Бұл браузерде 3D қолжетімсіз. Маркизалардың фотолары мен бейнесін төменнен көріңіз.', '3D is unavailable in this browser. See awning photos and video below.'],
 };
 

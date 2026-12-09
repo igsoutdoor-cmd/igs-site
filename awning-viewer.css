@@ -296,13 +296,6 @@
 .awning-finish-choices input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 .awning-finish-swatch{height:22px;margin-bottom:.18rem}
 
-.awning-finish-note{
-  margin:0;
-  padding:.4rem .65rem .5rem;
-  border-top:1px solid var(--viewer-line);
-  color:var(--viewer-muted);
-  font-size:.68rem;
-}
 
 .awning-viewer.section-pad{padding-bottom:clamp(1.25rem,3vw,2.5rem)}
 .awning-viewer + .detail-grid{padding-top:0}
