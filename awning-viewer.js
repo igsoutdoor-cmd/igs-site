@@ -3,6 +3,14 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 import { makeAwning, makeShadow } from './awning-models.js';
+import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
+
+const frames = [
+  ['9005', ['Чёрный', 'Қара', 'Black'], ['#15171a', '#25272b']],
+  ['9016', ['Белый', 'Ақ', 'White'], ['#f1f0ea', '#d8d8d3']],
+  ['7024', ['Антрацит', 'Антрацит', 'Anthracite'], ['#474a50', '#393d44']],
+];
+const fabrics = [...solidFabrics, ...stripedFabrics];
 
 const models = [
   {
@@ -58,6 +66,11 @@ const labels = {
   zoomIn: ['Приблизить', 'Жақындату', 'Zoom in'],
   zoomOut: ['Отдалить', 'Алыстату', 'Zoom out'],
   note: ['Визуализация по каталогу. Размеры и исполнение уточняются при подборе.', 'Каталог бойынша жасалған көрініс. Өлшемдері мен нұсқасы таңдау кезінде нақтыланады.', 'Catalogue-based visualisation. Dimensions and finishes are confirmed during selection.'],
+  frameFinish: ['Цвет профиля', 'Профиль түсі', 'Frame colour'],
+  fabricFinish: ['Ткань Sauleda', 'Sauleda матасы', 'Sauleda fabric'],
+  solid: ['Однотонные', 'Бір түсті', 'Solid'],
+  striped: ['Полосатые', 'Жолақты', 'Striped'],
+  colorNote: ['Оттенки на экране ориентировочные.', 'Экрандағы реңктер шамамен көрсетілген.', 'On-screen colours are approximate.'],
   fallback: ['3D недоступно в этом браузере. Ниже есть фото и видео маркиз.', 'Бұл браузерде 3D қолжетімсіз. Маркизалардың фотолары мен бейнесін төменнен көріңіз.', '3D is unavailable in this browser. See awning photos and video below.'],
 };
 
@@ -65,6 +78,18 @@ let language = 'ru';
 try { language = localStorage.getItem('igsLanguage') || language; } catch {}
 const translation = Math.max(0, ['ru', 'kz', 'en'].indexOf(language));
 const t = translations => translations[translation];
+
+function swatchBackground(bands) {
+  if (bands.length === 1) return bands[0][0];
+  const total = bands.reduce((sum, [, weight]) => sum + weight, 0);
+  let cursor = 0;
+  const stops = bands.map(([color, weight]) => {
+    const start = cursor;
+    cursor += weight / total * 100;
+    return `${color} ${start}% ${cursor}%`;
+  });
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}
 
 function initViewer(section) {
   const stage = section.querySelector('.awning-stage');
@@ -74,6 +99,9 @@ function initViewer(section) {
   const action = section.querySelector('.awning-motion-button');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
   const info = section.querySelector('.awning-description');
+  const finishPicker = section.querySelector('.awning-finishes');
+  const finishChoices = finishPicker.querySelector('.awning-finish-choices');
+  const finishSelections = ['7024', '1476', '2165'];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0;
   let renderer;
@@ -120,6 +148,60 @@ function initViewer(section) {
     info.querySelector('.awning-model-use').textContent = t(selected.use);
     info.querySelector('.awning-model-detail').textContent = t(selected.detail);
   }
+
+  function applyFinish() {
+    const frame = models[index].kind === 'cassette';
+    const choice = (frame ? frames : fabrics).find(([code]) => code === finishSelections[index]);
+    const bands = frame ? [[choice[2][0], 1]] : choice[2];
+    const name = frame ? `RAL ${choice[0]} · ${t(choice[1])}`
+      : [choice[1], choice[0]].filter(Boolean).join(' · ');
+    finishPicker.querySelector('.awning-finish-current').textContent = name;
+    finishPicker.querySelector('.awning-finish-sample').style.background = swatchBackground(bands);
+    if (frame) activeModel.setFinish(choice[2]);
+    else activeModel.setFabric(bands);
+    requestRender();
+  }
+
+  function prepareFinishPicker() {
+    const frame = models[index].kind === 'cassette';
+    finishPicker.open = false;
+    finishPicker.hidden = false;
+    finishPicker.querySelector('.awning-finish-label').textContent = t(frame ? labels.frameFinish : labels.fabricFinish);
+    finishChoices.replaceChildren();
+    const groups = frame ? [[labels.frameFinish, frames]] : [[labels.solid, solidFabrics], [labels.striped, stripedFabrics]];
+    for (const [legendText, choices] of groups) {
+      const fieldset = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = t(legendText);
+      fieldset.append(legend);
+      for (const [code, name, colors] of choices) {
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        const sample = document.createElement('span');
+        const caption = document.createElement('span');
+        const optionName = frame ? t(name) : name;
+        radio.type = 'radio';
+        radio.name = 'awning-finish';
+        radio.value = code;
+        radio.checked = finishSelections[index] === code;
+        radio.setAttribute('aria-label', [frame ? `RAL ${code}` : code, optionName].filter(Boolean).join(' · '));
+        label.title = radio.getAttribute('aria-label');
+        sample.className = 'awning-finish-swatch';
+        sample.style.background = swatchBackground(frame ? [[colors[0], 1]] : colors);
+        caption.textContent = code;
+        label.append(radio, sample, caption);
+        fieldset.append(label);
+      }
+      finishChoices.append(fieldset);
+    }
+    applyFinish();
+  }
+
+  finishChoices.addEventListener('change', event => {
+    if (!renderer || !event.target.matches('input[type=radio]')) return;
+    finishSelections[index] = event.target.value;
+    applyFinish();
+  });
 
   function requestRender() {
     if (renderer && !frame) frame = requestAnimationFrame(render);
@@ -170,6 +252,7 @@ function initViewer(section) {
     activeModel = cache.get(kind);
     scene.add(activeModel.group);
     activeModel.update(progress);
+    prepareFinishPicker();
     action.textContent = t(labels.close);
     resetView();
   }
@@ -224,6 +307,7 @@ function initViewer(section) {
     action.hidden = true;
     stage.querySelector('.awning-view-actions').hidden = true;
     hint.hidden = true;
+    finishPicker.hidden = true;
   }
 
   try {
