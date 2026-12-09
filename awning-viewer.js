@@ -58,14 +58,11 @@ const labels = {
   modelList: ['Тип маркизы', 'Маркиза түрі', 'Awning type'],
   controls: ['Перетащите, чтобы повернуть', 'Бұру үшін сүйреңіз', 'Drag to rotate'],
   screen: ['3D-модель. Стрелки поворачивают модель, плюс и минус меняют масштаб.', '3D модель. Көрсеткілер модельді бұрады, плюс пен минус масштабты өзгертеді.', '3D model. Use the arrow keys to rotate, plus and minus to zoom.'],
-  prev: ['Предыдущая модель', 'Алдыңғы модель', 'Previous model'],
-  next: ['Следующая модель', 'Келесі модель', 'Next model'],
   open: ['Раскрыть маркизу', 'Маркизаны ашу', 'Extend awning'],
   close: ['Сложить маркизу', 'Маркизаны жинау', 'Retract awning'],
   reset: ['Вернуть исходный ракурс', 'Бастапқы көрініске оралу', 'Reset view'],
   zoomIn: ['Приблизить', 'Жақындату', 'Zoom in'],
   zoomOut: ['Отдалить', 'Алыстату', 'Zoom out'],
-  note: ['Визуализация по каталогу. Размеры и исполнение уточняются при подборе.', 'Каталог бойынша жасалған көрініс. Өлшемдері мен нұсқасы таңдау кезінде нақтыланады.', 'Catalogue-based visualisation. Dimensions and finishes are confirmed during selection.'],
   frameFinish: ['Цвет профиля', 'Профиль түсі', 'Frame colour'],
   fabricFinish: ['Ткань Sauleda', 'Sauleda матасы', 'Sauleda fabric'],
   solid: ['Однотонные', 'Бір түсті', 'Solid'],
@@ -98,7 +95,7 @@ function initViewer(section) {
   const hint = stage.querySelector('.awning-viewer-hint');
   const action = section.querySelector('.awning-motion-button');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
-  const info = section.querySelector('.awning-description');
+  const info = section.querySelector('#awning-model-description');
   const finishPicker = section.querySelector('.awning-finishes');
   const finishChoices = finishPicker.querySelector('.awning-finish-choices');
   const finishSelections = ['7024', '1476', '2165'];
@@ -297,8 +294,6 @@ function initViewer(section) {
     select(next);
     tabs[index].focus();
   });
-  section.querySelector('.awning-prev').addEventListener('click', () => select(index - 1));
-  section.querySelector('.awning-next').addEventListener('click', () => select(index + 1));
   updateDescription();
 
   function showFallback() {
