@@ -1,0 +1,214 @@
+.awning-viewer{
+  --viewer-ink:#222923;
+  --viewer-muted:#5d645c;
+  --viewer-accent:#a4202a;
+  --viewer-line:#d3cec1;
+  background:#f1eee7;
+  color:var(--viewer-ink);
+  scroll-margin-top:4rem;
+}
+
+.awning-viewer-heading h2{
+  margin:0 0 1.8rem;
+  font-size:clamp(2.55rem,5.3vw,5.5rem);
+}
+
+.awning-viewer-jump{
+  display:inline-flex;
+  align-items:center;
+  border:1px solid #ffffff77;
+  border-radius:999px;
+  padding:.65rem 1rem;
+  color:#fff;
+  font-size:.86rem;
+}
+
+.awning-viewer button{
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+}
+
+.awning-viewer :is(button,canvas):focus-visible,.awning-viewer-jump:focus-visible{
+  outline:2px solid #a4202a;
+  outline-offset:3px;
+}
+
+.awning-viewer [hidden]{display:none}
+
+.awning-model-tabs{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.45rem;
+  margin-bottom:1rem;
+}
+
+.awning-viewer .awning-model-tab{
+  border:1px solid var(--viewer-line);
+  border-radius:999px;
+  background:transparent;
+  padding:.55rem 1rem;
+  font-size:.9rem;
+}
+
+.awning-viewer .awning-model-tab[aria-selected="true"]{
+  border-color:var(--viewer-ink);
+  background:var(--viewer-ink);
+  color:#fff;
+}
+
+.awning-viewer-grid{
+  display:grid;
+  grid-template-columns:minmax(0,2.25fr) minmax(270px,1fr);
+  border:1px solid var(--viewer-line);
+}
+
+.awning-stage{
+  position:relative;
+  min-width:0;
+  height:clamp(430px,44vw,665px);
+  background:radial-gradient(ellipse at 48% 38%,#fcfbf6 7%,#e5dfd2 100%);
+}
+
+.awning-stage canvas{
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  touch-action:none;
+  cursor:grab;
+}
+
+.awning-stage canvas:active{cursor:grabbing}
+.awning-stage canvas:focus-visible{outline-offset:-4px}
+
+.awning-viewer-hint,.awning-view-actions{
+  position:absolute;
+  bottom:1.05rem;
+  margin:0;
+}
+
+.awning-viewer-hint{
+  left:1.1rem;
+  color:var(--viewer-muted);
+  font-size:.78rem;
+  pointer-events:none;
+}
+
+.awning-view-actions{
+  right:1rem;
+  display:flex;
+  gap:.4rem;
+}
+
+.awning-view-actions button,.awning-model-navigation button{
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  padding:0;
+  border:1px solid var(--viewer-line);
+  border-radius:50%;
+  background:#f9f7f1;
+  font-size:1.05rem;
+  line-height:1;
+}
+
+.awning-view-actions button:hover,.awning-model-navigation button:hover,.awning-viewer .awning-model-tab:hover{
+  border-color:#a39376;
+}
+
+.awning-viewer-fallback{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  padding:2rem;
+  text-align:center;
+  color:var(--viewer-muted);
+}
+
+.awning-description{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  padding:clamp(1.3rem,2.6vw,2.65rem);
+  border-left:1px solid var(--viewer-line);
+  background:#f9f7f1;
+}
+
+.awning-model-navigation{
+  display:flex;
+  justify-content:flex-end;
+  gap:.45rem;
+  width:100%;
+  margin-bottom:clamp(1.3rem,2.6vw,2.5rem);
+}
+
+.awning-description h3{
+  margin:0 0 .85rem;
+  font-size:clamp(1.75rem,2.6vw,3.2rem);
+  line-height:1.07;
+}
+
+.awning-model-copy{
+  color:var(--viewer-muted);
+  line-height:1.64;
+}
+
+.awning-model-spec{
+  list-style:none;
+  padding:0;
+  margin:1.25rem 0 1.65rem;
+  font-size:.86rem;
+}
+
+.awning-model-spec li{
+  border-top:1px solid var(--viewer-line);
+  padding:.58rem 0;
+}
+
+.awning-viewer .awning-motion-button{
+  margin-top:auto;
+  padding:.68rem 1.05rem;
+  border-radius:999px;
+  border:1px solid var(--viewer-accent);
+  background:var(--viewer-accent);
+  color:#fff;
+  font-size:.86rem;
+  font-weight:650;
+}
+
+.awning-viewer .awning-motion-button:hover{background:#841b22}
+
+.awning-viewer-note{
+  margin:.85rem 0 0;
+  color:var(--viewer-muted);
+  font-size:.78rem;
+}
+
+.awning-visually-hidden{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+@media(max-width:900px){
+  .awning-viewer-grid{grid-template-columns:1fr}
+  .awning-stage{height:clamp(355px,68vw,600px)}
+  .awning-description{border-left:0;border-top:1px solid var(--viewer-line)}
+  .awning-model-navigation{margin-bottom:.9rem}
+  .awning-description h3{font-size:clamp(1.65rem,5.8vw,2.5rem)}
+}
+
+@media(max-width:480px){
+  .awning-viewer .awning-model-tab{padding:.46rem .69rem;font-size:.8rem}
+  .awning-viewer-hint{left:.65rem;bottom:1.2rem;font-size:.68rem;max-width:44%}
+  .awning-view-actions{right:.6rem;bottom:.65rem;gap:.28rem}
+  .awning-view-actions button{width:37px;height:37px}
+}
