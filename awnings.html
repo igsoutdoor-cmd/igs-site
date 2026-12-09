@@ -18,6 +18,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="enhancements.css?v=floating-button-20261124">
 <link rel="stylesheet" href="winter.css?v=mobile-alignment-20261201">
 <script defer src="winter.js?v=hat-20261201"></script>
+<link rel="stylesheet" href="awning-viewer.css">
+<script type="module" src="awning-viewer.js"></script>
 </head>
 <body class="product-page">
 <!-- Google Tag Manager (noscript) -->
@@ -42,7 +44,56 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <p class="eyebrow light">МАРКИЗЫ</p>
 <h1>Комфортная тень<br>в нужный момент.</h1>
 <p>Кассетные и открытые маркизы для окон, террас, ресторанов, кафе и коммерческих фасадов.</p>
+<a class="awning-viewer-jump" href="#awnings-3d" data-awning-label="jump">Посмотреть в 3D</a>
 </div>
+</section>
+<section class="section-pad awning-viewer" id="awnings-3d" aria-labelledby="awning-viewer-heading">
+  <div class="awning-viewer-heading">
+    <p class="eyebrow" data-awning-label="eyebrow">Конструкция в деталях</p>
+    <h2 id="awning-viewer-heading" data-awning-label="heading">Маркизы в 3D</h2>
+  </div>
+  <div class="awning-model-tabs" role="tablist" aria-label="Тип маркизы">
+    <button type="button" class="awning-model-tab" id="awning-cassette-tab" role="tab" aria-selected="true" aria-controls="awning-model-description">Кассетная</button>
+    <button type="button" class="awning-model-tab" id="awning-open-tab" role="tab" aria-selected="false" aria-controls="awning-model-description" tabindex="-1">Открытая</button>
+    <button type="button" class="awning-model-tab" id="awning-window-tab" role="tab" aria-selected="false" aria-controls="awning-model-description" tabindex="-1">Витражная</button>
+  </div>
+  <div class="awning-viewer-grid">
+    <div class="awning-stage">
+      <canvas tabindex="0" aria-label="Интерактивная модель маркизы" hidden></canvas>
+      <p class="awning-viewer-fallback" data-awning-label="fallback" hidden>3D недоступно в этом браузере. Ниже есть фото и видео маркиз.</p>
+      <noscript><p class="awning-viewer-fallback">Для просмотра модели включите JavaScript.</p></noscript>
+      <p class="awning-viewer-hint" data-awning-label="controls" hidden>Перетащите, чтобы повернуть</p>
+      <div class="awning-view-actions" hidden>
+        <button type="button" data-view-action="zoomOut" aria-label="Отдалить">−</button>
+        <button type="button" data-view-action="zoomIn" aria-label="Приблизить">+</button>
+        <button type="button" data-view-action="reset" aria-label="Вернуть исходный ракурс">↺</button>
+      </div>
+    </div>
+    <div class="awning-description" id="awning-model-description" role="tabpanel" aria-labelledby="awning-cassette-tab">
+      <div class="awning-model-navigation">
+        <button type="button" class="awning-prev" aria-labelledby="awning-prev-label"><span aria-hidden="true">←</span><span class="awning-visually-hidden" id="awning-prev-label" data-awning-label="prev">Предыдущая модель</span></button>
+        <button type="button" class="awning-next" aria-labelledby="awning-next-label"><span aria-hidden="true">→</span><span class="awning-visually-hidden" id="awning-next-label" data-awning-label="next">Следующая модель</span></button>
+      </div>
+      <div class="awning-model-text" aria-live="polite">
+        <h3>Кассетная маркиза</h3>
+        <p class="awning-model-copy">При закрытии полотно и складные рычаги уходят в алюминиевый короб.</p>
+        <ul class="awning-model-spec">
+          <li class="awning-model-use">Террасы и летние площадки</li>
+          <li class="awning-model-detail">Короб 155 × 247 мм</li>
+        </ul>
+      </div>
+      <details class="awning-finishes" hidden>
+        <summary>
+          <span class="awning-finish-sample" aria-hidden="true"></span>
+          <span><span class="awning-finish-label"></span><strong class="awning-finish-current"></strong></span>
+        </summary>
+        <div class="awning-finish-choices"></div>
+        <p class="awning-finish-note" data-awning-label="colorNote">Оттенки на экране ориентировочные.</p>
+      </details>
+      <button type="button" class="awning-motion-button" hidden>Сложить маркизу</button>
+    </div>
+  </div>
+  <p class="awning-viewer-note" data-awning-label="note">Визуализация по каталогу. Размеры и исполнение уточняются при подборе.</p>
 </section>
 <section class="section-pad detail-grid reveal">
 <div>
