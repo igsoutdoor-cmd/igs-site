@@ -91,6 +91,7 @@ function swatchBackground(bands) {
 function initViewer(section) {
   const stage = section.querySelector('.awning-stage');
   const canvas = stage.querySelector('canvas');
+  const viewActions = stage.querySelector('.awning-view-actions');
   const fallback = section.querySelector('.awning-viewer-fallback');
   const hint = stage.querySelector('.awning-viewer-hint');
   const action = section.querySelector('.awning-motion-button');
@@ -100,6 +101,7 @@ function initViewer(section) {
   const finishChoices = finishPicker.querySelector('.awning-finish-choices');
   const finishSelections = ['7024', '1476', '2165'];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const stackedViewer = matchMedia('(max-width: 900px)');
   let index = 0;
   let renderer;
   let activeModel;
@@ -300,7 +302,7 @@ function initViewer(section) {
     canvas.hidden = true;
     fallback.hidden = false;
     action.hidden = true;
-    stage.querySelector('.awning-view-actions').hidden = true;
+    viewActions.hidden = true;
     hint.hidden = true;
     finishPicker.hidden = true;
   }
@@ -339,10 +341,22 @@ function initViewer(section) {
     showFallback();
   });
   new ResizeObserver(() => { if (renderer) resize(); }).observe(stage);
+  function placeMotionButton() {
+    if (!renderer) return;
+    const destination = stackedViewer.matches ? viewActions : info;
+    if (action.parentElement !== destination) {
+      const focused = document.activeElement === action;
+      if (stackedViewer.matches) destination.prepend(action);
+      else destination.append(action);
+      if (focused) action.focus({ preventScroll: true });
+    }
+    hint.hidden = stackedViewer.matches;
+  }
+  stackedViewer.addEventListener('change', placeMotionButton);
+  placeMotionButton();
   canvas.hidden = false;
   action.hidden = false;
-  stage.querySelector('.awning-view-actions').hidden = false;
-  hint.hidden = false;
+  viewActions.hidden = false;
   resize();
   select(0);
   section.dataset.ready = 'true';
