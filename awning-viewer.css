@@ -323,6 +323,8 @@
 @media(max-width:900px){
   .awning-description .awning-finishes{margin:0 0 .65rem}
   .awning-model-panel > .awning-model-text{margin-top:.65rem}
+  .awning-model-text .awning-model-spec{margin-bottom:0}
+  .awning-model-spec li:last-child{padding-bottom:0}
   .awning-description .awning-ral-note{margin:.65rem 0 0}
 }
 
