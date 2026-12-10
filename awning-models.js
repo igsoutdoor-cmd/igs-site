@@ -306,22 +306,3 @@ export function makeAwning(kind) {
   }
   return { group, update, setFinish, setFabric: fabric.setBands };
 }
-
-export function makeShadow() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(64, 64, 4, 64, 64, 64);
-  gradient.addColorStop(0, '#342d2440');
-  gradient.addColorStop(0.53, '#342d2422');
-  gradient.addColorStop(1, '#342d2400');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  const shadow = new Mesh(new PlaneGeometry(7.5, 4.8),
-    new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0, -1.44, 1);
-  return shadow;
-}
