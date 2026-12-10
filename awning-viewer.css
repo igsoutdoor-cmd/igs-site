@@ -321,6 +321,8 @@
 .zip-fabric .awning-finish-choices fieldset{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 @media(max-width:900px){
+  .awning-description .awning-finishes{margin:0 0 .65rem}
+  .awning-model-panel > .awning-model-text{margin-top:.65rem}
   .awning-description .awning-ral-note{margin:.65rem 0 0}
 }
 
