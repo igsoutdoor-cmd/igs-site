@@ -18,6 +18,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="enhancements.css?v=floating-button-20261124">
 <link rel="stylesheet" href="winter.css?v=mobile-alignment-20261201">
 <script defer src="winter.js?v=hat-20261201"></script>
+<link rel="stylesheet" href="awning-viewer.css?v=zip-viewer-20261210">
+<script type="module" src="zip-viewer.js?v=20261210"></script>
 </head>
 <body class="product-page">
 <!-- Google Tag Manager (noscript) -->
@@ -42,7 +44,59 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <p class="eyebrow light">ZIP-СИСТЕМЫ</p>
 <h1>Защита, которая<br>сохраняет лёгкость.</h1>
 <p>Вертикальные тканевые экраны с боковыми ZIP-направляющими для пергол и существующих проёмов.</p>
+<a class="awning-viewer-jump" href="#zip-3d" data-awning-label="jump">Посмотреть в 3D</a>
 </div>
+</section>
+<section class="section-pad awning-viewer zip-viewer" id="zip-3d" aria-labelledby="zip-viewer-heading">
+  <div class="awning-viewer-heading">
+    <p class="eyebrow" data-awning-label="eyebrow">Конструкция в деталях</p>
+    <h2 id="zip-viewer-heading" data-awning-label="heading">ZIP-системы в 3D</h2>
+  </div>
+  <div class="awning-viewer-grid">
+    <div class="awning-stage">
+      <canvas tabindex="0" aria-label="Интерактивная модель ZIP-системы" hidden></canvas>
+      <p class="awning-viewer-fallback" data-awning-label="fallback" hidden>3D недоступно в этом браузере. Фото и видео ZIP-систем есть ниже.</p>
+      <noscript><p class="awning-viewer-fallback">Для просмотра модели включите JavaScript.</p></noscript>
+      <p class="awning-viewer-hint" data-awning-label="controls" hidden>Перетащите, чтобы повернуть</p>
+      <div class="awning-view-actions" hidden>
+        <button type="button" data-view-action="zoomOut" aria-label="Отдалить">−</button>
+        <button type="button" data-view-action="zoomIn" aria-label="Приблизить">+</button>
+        <button type="button" data-view-action="reset" aria-label="Вернуть исходный ракурс">↺</button>
+      </div>
+    </div>
+    <div class="awning-description">
+      <div class="awning-model-tabs" role="tablist" aria-label="Вариант установки">
+        <button type="button" class="awning-model-tab" id="zip-standalone-tab" role="tab" aria-selected="true" aria-controls="zip-model-description">Отдельно</button>
+        <button type="button" class="awning-model-tab" id="zip-pergola-tab" role="tab" aria-selected="false" aria-controls="zip-model-description" tabindex="-1">В перголе</button>
+      </div>
+      <div class="awning-model-panel" id="zip-model-description" role="tabpanel" aria-labelledby="zip-standalone-tab">
+        <div class="awning-model-text" aria-live="polite">
+          <h3>ZIP-система с направляющими</h3>
+          <p class="awning-model-copy">Полотно наматывается на вал внутри верхнего короба. Боковые направляющие удерживают края ткани, а нижняя планка движется вместе с полотном.</p>
+          <ul class="awning-model-spec">
+            <li class="awning-model-use">Для существующих проёмов</li>
+            <li class="awning-model-detail">Компактный короб 108 × 108 мм</li>
+          </ul>
+        </div>
+        <details class="awning-finishes zip-profile" hidden>
+          <summary>
+            <span class="awning-finish-sample" aria-hidden="true"></span>
+            <span><span class="awning-finish-label"></span><strong class="awning-finish-current"></strong></span>
+          </summary>
+          <div class="awning-finish-choices"></div>
+        </details>
+        <details class="awning-finishes zip-fabric" hidden>
+          <summary>
+            <span class="awning-finish-sample" aria-hidden="true"></span>
+            <span><span class="awning-finish-label"></span><strong class="awning-finish-current"></strong></span>
+          </summary>
+          <div class="awning-finish-choices"></div>
+        </details>
+        <p class="awning-ral-note" data-awning-label="ral">На заказ — покраска профиля в любой цвет по палитре RAL.</p>
+        <button type="button" class="awning-motion-button" hidden>Поднять штору</button>
+      </div>
+    </div>
+  </div>
 </section>
 <section class="section-pad detail-grid reveal">
 <div>

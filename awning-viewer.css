@@ -297,6 +297,22 @@
 .awning-finish-choices input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 .awning-finish-swatch{height:22px;margin-bottom:.18rem}
 
+.awning-ral-note{
+  margin:0 0 1.15rem;
+  color:var(--viewer-muted);
+  font-size:.78rem;
+  line-height:1.45;
+}
+
+.zip-viewer .awning-model-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.zip-viewer .awning-finishes{margin-bottom:.65rem}
+.zip-viewer .awning-ral-note{margin-top:.3rem}
+.zip-profile .awning-finish-choices fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+.zip-fabric .awning-finish-choices fieldset{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+@media(max-width:900px){
+  .awning-description .awning-ral-note{margin:.65rem 0 0}
+}
 
 .awning-viewer.section-pad{padding-bottom:clamp(1.25rem,3vw,2.5rem)}
 .awning-viewer + .detail-grid{padding-top:0}
