@@ -575,3 +575,20 @@ img,video{max-width:100%}
   .audiences .section-head{grid-template-columns:42px 1fr}
   .audiences .section-head > p{grid-column:2}
 }
+
+@media(max-width:900px){
+  .intro .split-heading{gap:1.25rem}
+  .intro .split-heading h2,.intro .split-heading p{margin-bottom:0}
+  .intro .company-stats{margin-top:2rem}
+  .partner .partner-grid{gap:1.25rem}
+  .partner .partner-grid > div:last-child{padding-top:0}
+  .partner .partner-grid h2,.partner .partner-grid p:last-child{margin-bottom:0}
+  .partner .manufacture{margin-top:2rem}
+  .partner .manufacture > div{padding:1.25rem 1rem}
+  .process .section-head{gap:1.25rem;margin-bottom:1.5rem}
+  .process .section-head h2,.process .section-head > p{margin-bottom:0}
+  .process .steps{margin:0}
+  .process .steps li{padding:1.25rem 0}
+  .process .steps li > div{gap:.75rem}
+  .intro.section-pad,.partner.section-pad,.process.section-pad{padding-top:3rem;padding-bottom:3rem}
+}
