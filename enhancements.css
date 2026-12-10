@@ -737,3 +737,14 @@ html{scroll-padding-top:calc(var(--site-header-height, 82px) + .75rem)}
       linear-gradient(0deg,transparent,rgba(4,6,5,.15));
   }
 }
+
+@media(min-width:901px){
+  .product-page .inner-hero{
+    min-height:calc(100svh - var(--site-header-height, 99px));
+  }
+  .product-page .inner-hero > div{padding-bottom:clamp(1.5rem,4svh,3rem)}
+  .product-page .inner-hero h1{
+    font-size:clamp(2.5rem,min(4.1vw,8svh),4.5rem);
+    margin-bottom:1rem;
+  }
+}
