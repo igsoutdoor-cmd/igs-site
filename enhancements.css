@@ -129,7 +129,7 @@
   .site-header.open .desktop-nav{display:grid;grid-template-columns:1fr 1fr;order:3;flex-basis:100%;gap:clamp(1.5rem,7vw,5rem);margin-top:2rem;padding:2.2rem 0 0;border-top:1px solid rgba(255,255,255,.18)}
   .site-header.open .nav-group{display:flex;flex-direction:column;align-items:flex-start;gap:0;width:100%}
   .site-header.open .nav-group-title{display:block;margin-bottom:1rem;color:#d3ae6b;font-size:.66rem;letter-spacing:.18em;text-transform:uppercase}
-  .site-header.open .nav-group a{width:100%;padding:.72rem 0;border-bottom:1px solid rgba(255,255,255,.11);font:400 clamp(1rem,2.7vw,1.35rem)/1.3 Prata,Georgia,serif;color:rgba(255,255,255,.92)}
+  .site-header.open .nav-group a{width:100%;padding:.72rem 0;border-bottom:1px solid rgba(255,255,255,.11);font:400 clamp(1rem,2.7vw,1.35rem)/1.3 Manrope,Arial,sans-serif;color:rgba(255,255,255,.92)}
   .site-header.open .nav-local{display:flex}
   .site-header.open .section-nav{display:none}
   .site-header.open .menu-toggle span:first-child{transform:translateY(3.5px) rotate(45deg)}
