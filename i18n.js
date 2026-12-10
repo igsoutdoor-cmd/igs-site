@@ -129,18 +129,18 @@
   const options = document.createElement("div");
   options.id = "language-options";
   options.className = "language-options";
-  options.inert = true;
+  options.inert = window.innerWidth <= 900;
   switcher.append(languageToggle, options);
   function closeLanguages() {
     switcher.classList.remove("expanded");
     languageToggle.setAttribute("aria-expanded", "false");
-    options.inert = true;
+    options.inert = window.innerWidth <= 900;
   }
   languageToggle.addEventListener("click", () => {
     const open = !switcher.classList.contains("expanded");
     switcher.classList.toggle("expanded", open);
     languageToggle.setAttribute("aria-expanded", String(open));
-    options.inert = !open;
+    options.inert = !open && window.innerWidth <= 900;
   });
   document.addEventListener("click", event => {
     if (!switcher.contains(event.target)) closeLanguages();
@@ -151,6 +151,7 @@
       languageToggle.focus();
     }
   });
+  matchMedia("(max-width:900px)").addEventListener("change", closeLanguages);
   ["ru","kz","en"].forEach(code => {
     const button = document.createElement("button");
     button.type = "button";
