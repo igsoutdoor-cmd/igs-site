@@ -677,10 +677,10 @@ img,video{max-width:100%}
   .site-header:not(.inner-header) + .header-space,
   .articles-page .header-space,.article-page .header-space{display:none}
   .site-header .logo-brand{margin-right:0}
-  .site-header .desktop-nav{margin-left:auto}
-  .site-header .header-phone,.site-header .menu-toggle{display:none}
-  .site-header .header-cta{display:inline-flex}
-  .site-header .header-cta{order:2}
+  .site-header .desktop-nav{order:2;margin-left:auto}
+  .site-header .header-phone{order:1;font-size:clamp(.75rem,.9vw,.95rem)}
+  .site-header .menu-toggle{display:none}
+  .site-header .header-cta{display:inline-flex;order:3}
   .site-header .language-switcher{order:4}
   .hero{align-items:flex-end;min-height:100svh}
   .hero-content{padding-top:10rem}
@@ -688,6 +688,10 @@ img,video{max-width:100%}
 }
 @media(max-width:1450px) and (min-width:901px){
   .site-header .header-cta{display:none}
+}
+@media(max-width:1100px) and (min-width:901px){
+  .site-header{gap:.65rem;padding-inline:1.25rem}
+  .site-header .nav-products{gap:.55rem}
 }
 
 /* Keep the existing hero design; close the gaps around the back links. */
@@ -726,8 +730,8 @@ img,video{max-width:100%}
 html{scroll-padding-top:calc(var(--site-header-height, 82px) + .75rem)}
 
 @media(max-width:900px){
-  .product-page .inner-hero{min-height:0}
-  .product-page .inner-hero > div{padding-bottom:2.5rem}
+  .product-page .inner-hero{min-height:calc(100svh - var(--site-header-height,82px))}
+  .product-page .inner-hero > div{margin-top:auto;padding-bottom:clamp(3rem,8svh,4.5rem)}
   .product-page .inner-hero.zip-hero::after{
     background:linear-gradient(90deg,rgba(4,6,5,.85),rgba(4,6,5,.65)),
       linear-gradient(0deg,transparent,rgba(4,6,5,.15));
