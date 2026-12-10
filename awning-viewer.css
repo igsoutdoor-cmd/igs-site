@@ -173,6 +173,15 @@
   padding:.58rem 0;
 }
 
+.awning-model-price{
+  display:block;
+  padding:.25rem 0;
+  color:var(--viewer-accent);
+  font-size:clamp(1.65rem,2.4vw,2.1rem);
+  font-weight:750;
+  line-height:1.2;
+}
+
 .awning-viewer .awning-motion-button{
   margin-top:auto;
   padding:.68rem 1.05rem;
