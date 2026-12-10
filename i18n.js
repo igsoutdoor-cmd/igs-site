@@ -1,5 +1,6 @@
 (() => {
   const rows = [
+    ["Архитектурные решения для вашей террасы","Террасаңызға арналған сәулеттік шешімдер","Architectural solutions for your terrace"],
     ["Полезное","Пайдалы ақпарат","Resources"],
 
     ["Архитектурные решения","Сәулеттік шешімдер","Architectural solutions"],["для открытых пространств","ашық кеңістіктерге арналған","for outdoor spaces"],["Терраса становится","Терраса","The terrace becomes"],["частью архитектуры.","сәулеттің бір бөлігіне айналады.","part of the architecture."],["Биоклиматические","Биоклиматикалық","Bioclimatic"],["перголы","перголалар","pergolas"],["Посмотрите,","Қараңыз,","See"],["как это работает.","бұл қалай жұмыс істейді.","how it works."],["Одни технологии.","Бір технология.","One technology."],["Разные задачи.","Әртүрлі міндет.","Different needs."],["Выполненные объекты","Нақты нысандар","Completed projects"],["Итальянский подход.","Италиялық тәсіл.","Italian expertise."],["Локальная реализация.","Қазақстандағы іске асыру.","Local delivery."],["От задачи до","Міндеттен","From brief to"],["готового пространства","дайын кеңістікке дейін","finished space"],["Пришлите фотографию","Фотосурет пен","Send us a photo"],["и примерные размеры.","шамамен өлшемдерді жіберіңіз.","and approximate dimensions."],
@@ -118,6 +119,38 @@
   const switcher = document.createElement("div");
   switcher.className = "language-switcher";
   switcher.setAttribute("aria-label", language === "kz" ? "Тілді таңдау" : language === "en" ? "Choose language" : "Выбор языка");
+  const languageToggle = document.createElement("button");
+  languageToggle.className = "language-toggle";
+  languageToggle.type = "button";
+  languageToggle.textContent = language.toUpperCase();
+  languageToggle.setAttribute("aria-label", switcher.getAttribute("aria-label"));
+  languageToggle.setAttribute("aria-expanded", "false");
+  languageToggle.setAttribute("aria-controls", "language-options");
+  const options = document.createElement("div");
+  options.id = "language-options";
+  options.className = "language-options";
+  options.inert = true;
+  switcher.append(languageToggle, options);
+  function closeLanguages() {
+    switcher.classList.remove("expanded");
+    languageToggle.setAttribute("aria-expanded", "false");
+    options.inert = true;
+  }
+  languageToggle.addEventListener("click", () => {
+    const open = !switcher.classList.contains("expanded");
+    switcher.classList.toggle("expanded", open);
+    languageToggle.setAttribute("aria-expanded", String(open));
+    options.inert = !open;
+  });
+  document.addEventListener("click", event => {
+    if (!switcher.contains(event.target)) closeLanguages();
+  });
+  switcher.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeLanguages();
+      languageToggle.focus();
+    }
+  });
   ["ru","kz","en"].forEach(code => {
     const button = document.createElement("button");
     button.type = "button";
@@ -129,7 +162,7 @@
       localStorage.setItem("igsLanguage", code);
       window.location.reload();
     });
-    switcher.append(button);
+    options.append(button);
   });
   const header = document.querySelector(".site-header");
   if (header) header.insertBefore(switcher, header.querySelector(".menu-toggle"));
