@@ -92,7 +92,7 @@ if (header && nav) {
   });
 
   if (document.querySelector('.hero')) {
-    header.insertAdjacentHTML('beforeend', `
+    document.querySelector('.hero').insertAdjacentHTML('afterbegin', `
       <nav class="section-nav" aria-label="Разделы главной страницы">
         <a href="stock.html">В наличии</a>
         <a href="#solutions">Решения</a>
@@ -168,7 +168,7 @@ document.querySelectorAll('.faq-page details').forEach(details => {
 });
 
 const languageScript = document.createElement('script');
-languageScript.src = 'i18n.js?v=header-20261210';
+languageScript.src = 'i18n.js?v=header-layout-20261210';
 document.head.append(languageScript);
 
 document.addEventListener('DOMContentLoaded', () => {
