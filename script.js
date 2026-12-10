@@ -36,8 +36,13 @@ if (header && nav) {
 
   const phone = document.createElement('a');
   phone.className = 'header-phone';
-  phone.href = 'tel:+77053333772';
   phone.textContent = '+7 705 333 37 72';
+  const desktopHeader = window.matchMedia('(min-width:901px)');
+  const updatePhoneLink = () => {
+    phone.href = desktopHeader.matches ? 'https://wa.me/77053333772' : 'tel:+77053333772';
+  };
+  desktopHeader.addEventListener('change', updatePhoneLink);
+  updatePhoneLink();
   header.insertBefore(phone, toggle);
   const headerSpace = document.createElement('div');
   headerSpace.className = 'header-space';
