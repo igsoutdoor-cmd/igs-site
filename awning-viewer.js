@@ -1,5 +1,6 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=20261210';
-import { makeAwning } from './awning-models.js?v=20261210';
+import { initViewer, viewerLabels } from './product-viewer.js?v=dickson-20261210';
+import { makeAwning } from './awning-models.js?v=dickson-20261210';
+import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
 
 const frames = [
@@ -52,9 +53,12 @@ const labels = {
   modelList: ['Тип маркизы', 'Маркиза түрі', 'Awning type'],
   open: ['Раскрыть маркизу', 'Маркизаны ашу', 'Extend awning'],
   close: ['Сложить маркизу', 'Маркизаны жинау', 'Retract awning'],
-  fabricFinish: ['Ткань Sauleda', 'Sauleda матасы', 'Sauleda fabric'],
-  solid: ['Однотонные', 'Бір түсті', 'Solid'],
-  striped: ['Полосатые', 'Жолақты', 'Striped'],
+  fabricFinish: ['Ткань', 'Мата', 'Fabric'],
+  solid: ['Sauleda · Однотонные', 'Sauleda · Бір түсті', 'Sauleda · Solid'],
+  striped: ['Sauleda · Полосатые', 'Sauleda · Жолақты', 'Sauleda · Striped'],
+  dicksonSolid: ['Dickson · Однотонные', 'Dickson · Бір түсті', 'Dickson · Solid'],
+  dicksonStripe: ['Dickson · Полосатые', 'Dickson · Жолақты', 'Dickson · Striped'],
+  dicksonOpera: ['Dickson · Opera', 'Dickson · Opera', 'Dickson · Opera'],
   fallback: ['3D недоступно в этом браузере. Ниже есть фото и видео маркиз.', 'Бұл браузерде 3D қолжетімсіз. Маркизалардың фотолары мен бейнесін төменнен көріңіз.', '3D is unavailable in this browser. See awning photos and video below.'],
 };
 
@@ -75,7 +79,8 @@ if (section) initViewer(section, {
         }
       : {
           key: kind, initial: index === 1 ? '1476' : '2165', title: labels.fabricFinish,
-          groups: [[labels.solid, solidFabrics], [labels.striped, stripedFabrics]],
+          groups: [[labels.dicksonSolid, dicksonSolids], [labels.dicksonStripe, dicksonStripes],
+            [labels.dicksonOpera, dicksonMotifs], [labels.solid, solidFabrics], [labels.striped, stripedFabrics]],
         },
   }],
 });

@@ -40,7 +40,14 @@ try { language = localStorage.getItem('igsLanguage') || language; } catch {}
 const translation = Math.max(0, ['ru', 'kz', 'en'].indexOf(language));
 const t = translations => translations[translation];
 
-function swatchBackground(bands) {
+function swatchBackground(bands, { paintMotif } = {}) {
+  if (paintMotif) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 64;
+    paintMotif(canvas.getContext('2d'), canvas.width, canvas.height);
+    return `center / cover url(${canvas.toDataURL()})`;
+  }
   if (bands.length === 1) return bands[0][0];
   const total = bands.reduce((sum, [, weight]) => sum + weight, 0);
   let cursor = 0;
@@ -133,12 +140,12 @@ export function initViewer(section, {
 
   function applyFinish(picker) {
     const { groups, profile, value, showCode = true } = selectedFinish(picker);
-    const [code, name, colors] = groups.flatMap(([, choices]) => choices).find(([code]) => code === value);
+    const [code, name, colors, pattern] = groups.flatMap(([, choices]) => choices).find(([code]) => code === value);
     const bands = profile ? [[colors[0], 1]] : colors;
     picker.element.querySelector('.awning-finish-current').textContent = formatFinish(code, name, profile, showCode);
-    picker.element.querySelector('.awning-finish-sample').style.background = swatchBackground(bands);
+    picker.element.querySelector('.awning-finish-sample').style.background = swatchBackground(bands, pattern);
     if (profile) activeModel.setFinish(colors);
-    else activeModel.setFabric(bands);
+    else activeModel.setFabric(bands, pattern);
     requestRender();
   }
 
@@ -155,7 +162,7 @@ export function initViewer(section, {
       const legend = document.createElement('legend');
       legend.textContent = t(legendText);
       fieldset.append(legend);
-      for (const [code, name, colors] of choices) {
+      for (const [code, name, colors, pattern] of choices) {
         const label = document.createElement('label');
         const radio = document.createElement('input');
         const sample = document.createElement('span');
@@ -167,7 +174,7 @@ export function initViewer(section, {
         radio.setAttribute('aria-label', formatFinish(code, name, profile, showCode));
         label.title = radio.getAttribute('aria-label');
         sample.className = 'awning-finish-swatch';
-        sample.style.background = swatchBackground(profile ? [[colors[0], 1]] : colors);
+        sample.style.background = swatchBackground(profile ? [[colors[0], 1]] : colors, pattern);
         caption.textContent = showCode ? code : t(name);
         label.append(radio, sample, caption);
         fieldset.append(label);

@@ -52,7 +52,7 @@ function cassettePart(parent, width, material, front, x, y, z, scale = 1) {
   return part;
 }
 
-function fabricMaterial(initialBands) {
+function fabricMaterial(initialBands, width, depth) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 64;
@@ -61,8 +61,11 @@ function fabricMaterial(initialBands) {
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 4;
-  function setBands(bands) {
-    const repeat = bands.length === 1 ? 1 : bands.length === 2 ? 10 : 5;
+  function setBands(bands, { repeatCm, repeatDepthCm, paintMotif } = {}) {
+    const height = paintMotif ? 512 : 64;
+    if (canvas.height !== height) canvas.height = height;
+    map.repeat.set(repeatCm ? width * 100 / repeatCm : 1, repeatDepthCm ? depth * 100 / repeatDepthCm : 1);
+    const repeat = repeatCm || bands.length === 1 ? 1 : bands.length === 2 ? 10 : 5;
     const span = canvas.width / repeat;
     const total = bands.reduce((sum, [, weight]) => sum + weight, 0);
     for (let tile = 0; tile < repeat; tile += 1) {
@@ -74,6 +77,7 @@ function fabricMaterial(initialBands) {
         cursor = next;
       }
     }
+    paintMotif?.(paint, canvas.width, canvas.height);
     for (let x = 0; x < canvas.width; x += 2) {
       paint.fillStyle = x % 4 ? '#00000005' : '#ffffff09';
       paint.fillRect(x, 0, 1, canvas.height);
@@ -223,7 +227,7 @@ export function makeAwning(kind) {
   const steel = metal(0xabb0ad, 0.29);
   const light = cassette ? new MeshBasicMaterial({ color: 0xffd5a2 }) : null;
   const chosen = stripedFabrics.find(([code]) => code === (windowAwning ? '2165' : '1476'));
-  const fabric = fabricMaterial(cassette ? [['#46484b', 1]] : chosen[2]);
+  const fabric = fabricMaterial(cassette ? [['#46484b', 1]] : chosen[2], width, reach);
   const y = 1.35;
   const cassetteSeam = -0.015;
 
