@@ -1,9 +1,12 @@
 import { initViewer, viewerLabels } from './product-viewer.js?v=mobile-finishes-20261210';
 import { makeZip } from './zip-models.js?v=privacy-20261210';
 
+const price = ['85 000 ₸/м²', '85 000 ₸/м²', '85,000 ₸/m²'];
+
 const models = [
   {
     kind: 'standalone',
+    price,
     name: ['Отдельно', 'Жеке', 'Standalone'],
     title: ['ZIP-система с направляющими', 'Бағыттауыштары бар ZIP жүйесі', 'ZIP screen with side guides'],
     description: [
@@ -16,6 +19,7 @@ const models = [
   },
   {
     kind: 'pergola',
+    price,
     name: ['В перголе', 'Пергола ішінде', 'In a pergola'],
     title: ['ZIP-система в перголе', 'Перголаға кіріктірілген ZIP жүйесі', 'ZIP screen built into a pergola'],
     description: [
