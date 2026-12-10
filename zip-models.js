@@ -11,7 +11,6 @@ const railHeight = 0.07;
 const railDepth = 0.03;
 const top = 2.4;
 const front = 1.43;
-const doubleSide = 2; // Three.js DoubleSide, omitted from the local bundle exports.
 
 function addProfile(group, material, size, position, radius = 0.0025) {
   const mesh = new Mesh(new RoundedBoxGeometry(...size, 2, radius), material);
@@ -102,10 +101,15 @@ export function makeZip(kind) {
   }
 
   const weave = makeWeave();
-  const screen = new Mesh(new PlaneGeometry(opening + 0.003, 1),
-    new MeshStandardMaterial({
-      map: weave, side: doubleSide, roughness: 0.97, transparent: true, opacity: 0.91, depthWrite: false,
-    }));
+  const screen = new Group();
+  const fabricGeometry = new PlaneGeometry(opening + 0.003, 1);
+  const exterior = new MeshStandardMaterial({ map: weave, roughness: 0.97 });
+  const interior = new MeshStandardMaterial({
+    map: weave, roughness: 0.97, transparent: true, opacity: 0.73, depthWrite: false,
+  });
+  const insideFace = new Mesh(fabricGeometry, interior);
+  insideFace.rotation.y = Math.PI;
+  screen.add(new Mesh(fabricGeometry, exterior), insideFace);
   group.add(screen);
   const rail = new Group();
   addProfile(rail, finish, [opening + 0.013, railHeight, railDepth], [0, 0, 0]);
@@ -130,7 +134,8 @@ export function makeZip(kind) {
       trim.color.set(edge);
     },
     setFabric([[color]]) {
-      screen.material.color.set(color);
+      exterior.color.set(color);
+      interior.color.copy(exterior.color).multiplyScalar(0.65);
     },
   };
 }

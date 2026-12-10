@@ -1,5 +1,5 @@
 import { initViewer, viewerLabels } from './product-viewer.js?v=20261210';
-import { makeZip } from './zip-models.js';
+import { makeZip } from './zip-models.js?v=privacy-20261210';
 
 const models = [
   {
@@ -49,6 +49,11 @@ if (section) initViewer(section, {
     modelList: ['Вариант установки', 'Орнату нұсқасы', 'Installation option'],
     open: ['Опустить штору', 'Пердені түсіру', 'Lower screen'],
     close: ['Поднять штору', 'Пердені көтеру', 'Raise screen'],
+    zipPrivacy: [
+      'Днём, когда снаружи светлее, опущенная ZIP-штора скрывает пространство от взглядов с улицы и сохраняет обзор изнутри. Вечером при включённом свете внутри видимость с улицы может усилиться.',
+      'Күндіз сыртта жарық көбірек болғанда, түсірілген ZIP пердесі ішкі кеңістікті сырт көзден қалқалайды әрі іштен сыртты көруге мүмкіндік береді. Кешке іште жарық қосылса, сырттан ішкі кеңістік анығырақ көрінуі мүмкін.',
+      'In daylight, when it is brighter outside, the lowered ZIP screen shields the space from outside view and preserves the view out. At night, interior lighting can make it easier to see in from outside.',
+    ],
     fallback: [
       '3D недоступно в этом браузере. Фото и видео ZIP-систем есть ниже.',
       'Бұл браузерде 3D қолжетімсіз. ZIP жүйелерінің фотолары мен бейнесін төменнен көріңіз.',
