@@ -574,6 +574,10 @@ img,video{max-width:100%}
 @media(max-width:900px){
   .audiences .section-head{grid-template-columns:42px 1fr}
   .audiences .section-head > p{grid-column:2}
+  .audiences.section-pad{padding-top:3rem;padding-bottom:3rem}
+  .audiences .section-head{row-gap:1.25rem;margin-bottom:1.5rem}
+  .audiences .section-head > p{margin-bottom:0}
+  .audiences .audience{padding:1.25rem 0;row-gap:.75rem}
 }
 
 @media(max-width:900px){
