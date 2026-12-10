@@ -71,6 +71,7 @@ export function initViewer(section, {
   const action = section.querySelector('.awning-motion-button');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
   const info = section.querySelector('.awning-model-panel');
+  const modelPrice = info.querySelector('.awning-model-price');
   const pickers = finishes.map(({ selector, forModel }) => ({
     element: section.querySelector(selector), forModel,
   }));
@@ -124,6 +125,7 @@ export function initViewer(section, {
     info.querySelector('.awning-model-copy').textContent = t(selected.description);
     info.querySelector('.awning-model-use').textContent = t(selected.use);
     info.querySelector('.awning-model-detail').textContent = t(selected.detail);
+    if (modelPrice) modelPrice.textContent = t(selected.price);
   }
 
   function selectedFinish(picker) {
