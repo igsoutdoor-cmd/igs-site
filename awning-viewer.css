@@ -316,3 +316,9 @@
 
 .awning-viewer.section-pad{padding-bottom:clamp(1.25rem,3vw,2.5rem)}
 .awning-viewer + .detail-grid{padding-top:0}
+
+.zip-viewer + .detail-grid > div > p:not(.eyebrow){
+  max-width:720px;
+  font-size:clamp(1rem,1.18vw,1.12rem);
+  line-height:1.75;
+}
