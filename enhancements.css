@@ -731,7 +731,7 @@ html{scroll-padding-top:calc(var(--site-header-height, 82px) + .75rem)}
 
 @media(max-width:900px){
   .product-page .inner-hero{min-height:calc(100svh - var(--site-header-height,82px))}
-  .product-page .inner-hero > div{margin-top:auto;padding-bottom:clamp(3rem,8svh,4.5rem)}
+  .product-page .inner-hero > div{padding-bottom:2.5rem}
   .product-page .inner-hero.zip-hero::after{
     background:linear-gradient(90deg,rgba(4,6,5,.85),rgba(4,6,5,.65)),
       linear-gradient(0deg,transparent,rgba(4,6,5,.15));
