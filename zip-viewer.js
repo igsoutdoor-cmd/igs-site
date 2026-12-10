@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=20261210';
+import { initViewer, viewerLabels } from './product-viewer.js?v=mobile-finishes-20261210';
 import { makeZip } from './zip-models.js?v=privacy-20261210';
 
 const models = [

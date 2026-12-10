@@ -385,8 +385,14 @@ export function initViewer(section, {
     showFallback();
   });
   new ResizeObserver(() => { if (renderer) resize(); }).observe(stage);
-  function placeMotionButton() {
+  function placeControls() {
     if (!renderer) return;
+    const finishAnchor = info.querySelector(stackedViewer.matches ? '.awning-model-text' : '.awning-ral-note');
+    const focusedElement = document.activeElement;
+    for (const { element } of pickers) info.insertBefore(element, finishAnchor);
+    if (pickers.some(({ element }) => element.contains(focusedElement))) {
+      focusedElement.focus({ preventScroll: true });
+    }
     const destination = stackedViewer.matches ? viewActions : info;
     if (action.parentElement !== destination) {
       const focused = document.activeElement === action;
@@ -396,8 +402,8 @@ export function initViewer(section, {
     }
     hint.hidden = stackedViewer.matches;
   }
-  stackedViewer.addEventListener('change', placeMotionButton);
-  placeMotionButton();
+  stackedViewer.addEventListener('change', placeControls);
+  placeControls();
   canvas.hidden = false;
   action.hidden = false;
   viewActions.hidden = false;
