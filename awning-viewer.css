@@ -306,6 +306,7 @@
 
 .zip-viewer .awning-model-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .zip-viewer .awning-finishes{margin-bottom:.65rem}
+.awning-description .awning-profile-finish{margin-bottom:.65rem}
 .zip-viewer .awning-ral-note{margin-top:.3rem}
 .zip-profile .awning-finish-choices fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
 .zip-fabric .awning-finish-choices fieldset{grid-template-columns:repeat(4,minmax(0,1fr))}

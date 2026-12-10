@@ -129,7 +129,7 @@ export function initViewer(section, {
   function selectedFinish(picker) {
     const { kind } = models[index];
     const finish = picker.forModel(kind, index);
-    return { ...finish, value: selections.get(finish.key) ?? finish.initial };
+    return finish && { ...finish, value: selections.get(finish.key) ?? finish.initial };
   }
 
   function formatFinish(code, name, profile, showCode) {
@@ -151,12 +151,14 @@ export function initViewer(section, {
 
   function prepareFinishPicker(picker, index) {
     const { element } = picker;
-    const { groups, profile, title, value, showCode = true } = selectedFinish(picker);
     const choicesElement = element.querySelector('.awning-finish-choices');
+    const finish = selectedFinish(picker);
     element.open = false;
-    element.hidden = false;
-    element.querySelector('.awning-finish-label').textContent = t(title);
+    element.hidden = !finish;
     choicesElement.replaceChildren();
+    if (!finish) return;
+    const { groups, profile, title, value, showCode = true } = finish;
+    element.querySelector('.awning-finish-label').textContent = t(title);
     for (const [legendText, choices] of groups) {
       const fieldset = document.createElement('fieldset');
       const legend = document.createElement('legend');
@@ -186,7 +188,7 @@ export function initViewer(section, {
 
   for (const picker of pickers) {
     picker.element.addEventListener('change', event => {
-      if (!renderer || !event.target.matches('input[type=radio]')) return;
+      if (!renderer || picker.element.hidden || !event.target.matches('input[type=radio]')) return;
       selections.set(selectedFinish(picker).key, event.target.value);
       applyFinish(picker);
     });

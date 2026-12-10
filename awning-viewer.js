@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=dickson-20261210';
+import { initViewer, viewerLabels } from './product-viewer.js?v=cassette-fabric-20261210';
 import { makeAwning } from './awning-models.js?v=opera-20261210';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
@@ -70,17 +70,21 @@ if (section) initViewer(section, {
   view: kind => kind === 'window'
     ? { center: [0, 0.02, 0.60], offset: [4.15, 1.05, 5.45] }
     : { center: [0, 0.59, 1.33], offset: [5.15, -3.4, 5.5] },
-  finishes: [{
-    selector: '.awning-finishes',
-    forModel: (kind, index) => kind === 'cassette'
-      ? {
-          key: kind, initial: '7024', title: viewerLabels.frameFinish,
+  finishes: [
+    {
+      selector: '.awning-profile-finish',
+      forModel: kind => kind === 'cassette' ? {
+          key: 'cassette-profile', initial: '7024', title: viewerLabels.frameFinish,
           groups: [[viewerLabels.frameFinish, frames]], profile: true,
-        }
-      : {
-          key: kind, initial: index === 1 ? '1476' : '2165', title: labels.fabricFinish,
-          groups: [[labels.solid, solidFabrics], [labels.striped, stripedFabrics],
-            [labels.dicksonSolid, dicksonSolids], [labels.dicksonStripe, dicksonStripes], [labels.dicksonOpera, dicksonMotifs]],
-        },
-  }],
+      } : null,
+    },
+    {
+      selector: '.awning-fabric-finish',
+      forModel: kind => ({
+        key: kind, initial: { cassette: '8488', open: '1476', window: '2165' }[kind], title: labels.fabricFinish,
+        groups: [[labels.solid, solidFabrics], [labels.striped, stripedFabrics],
+          [labels.dicksonSolid, dicksonSolids], [labels.dicksonStripe, dicksonStripes], [labels.dicksonOpera, dicksonMotifs]],
+      }),
+    },
+  ],
 });
