@@ -55,15 +55,14 @@ function cassettePart(parent, width, material, front, x, y, z, scale = 1) {
 function fabricMaterial(initialBands, width, depth) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 64;
+  // Keep the size fixed after WebGL allocates storage for this texture.
+  canvas.height = 512;
   const paint = canvas.getContext('2d');
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 4;
   function setBands(bands, { repeatCm, repeatDepthCm, paintMotif } = {}) {
-    const height = paintMotif ? 512 : 64;
-    if (canvas.height !== height) canvas.height = height;
     map.repeat.set(repeatCm ? width * 100 / repeatCm : 1, repeatDepthCm ? depth * 100 / repeatDepthCm : 1);
     const repeat = repeatCm || bands.length === 1 ? 1 : bands.length === 2 ? 10 : 5;
     const span = canvas.width / repeat;
@@ -82,9 +81,10 @@ function fabricMaterial(initialBands, width, depth) {
       paint.fillStyle = x % 4 ? '#00000005' : '#ffffff09';
       paint.fillRect(x, 0, 1, canvas.height);
     }
-    for (let y = 0; y < canvas.height; y += 3) {
-      paint.fillStyle = y % 2 ? '#00000004' : '#ffffff08';
-      paint.fillRect(0, y, canvas.width, 1);
+    const threadHeight = paintMotif ? 1 : canvas.height / 64;
+    for (let row = 0; row * threadHeight < canvas.height; row += 3) {
+      paint.fillStyle = row % 2 ? '#00000004' : '#ffffff08';
+      paint.fillRect(0, row * threadHeight, canvas.width, threadHeight);
     }
     map.needsUpdate = true;
   }
