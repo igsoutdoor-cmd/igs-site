@@ -698,3 +698,36 @@ img,video{max-width:100%}
   .site-header .language-switcher{flex-basis:116px}
 }
 .hero h1{font-weight:500!important}
+
+/* Keep the existing hero design; close the gaps around the back links. */
+.product-page .inner-hero{
+  flex-direction:column;align-items:flex-start;
+  gap:clamp(.875rem,1.5vw,1.5rem);
+  padding-top:clamp(1.125rem,2.5vw,2rem);
+}
+.product-page .inner-hero>.back-home{
+  position:relative;top:auto;left:auto;
+  margin-left:clamp(1.4rem,4vw,4.5rem);
+}
+.product-page .inner-hero>div{padding-top:0}
+.stock-page .stock-hero{padding-top:clamp(1.125rem,2.5vw,2rem)}
+.stock-page .stock-hero .back-home{margin-bottom:clamp(.875rem,1.5vw,1.5rem)}
+@media(max-width:560px){
+  .product-page .inner-hero>.back-home{margin-left:1.25rem}
+}
+
+/* On editorial pages the desktop header stays over the hero, as before. */
+:is(.articles-page,.article-page) main :is(.articles-hero,.article-hero){
+  --hero-spacing-top:clamp(1.125rem,2.5vw,2rem);
+  flex-direction:column;align-items:flex-start;
+  gap:clamp(.875rem,1.5vw,1.5rem);
+  padding-top:var(--hero-spacing-top);
+}
+:is(.articles-page,.article-page) main :is(.articles-hero,.article-hero)>.back-home{
+  position:relative;top:auto;left:auto;
+}
+@media(min-width:901px){
+  :is(.articles-page,.article-page) main :is(.articles-hero,.article-hero){
+    padding-top:calc(99px + var(--hero-spacing-top));
+  }
+}
