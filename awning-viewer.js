@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=cassette-fabric-20261210';
+import { initViewer, viewerLabels } from './product-viewer.js?v=awning-specs-20261210';
 import { makeAwning } from './awning-models.js?v=opera-20261210';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
@@ -8,6 +8,8 @@ const frames = [
   ['9016', ['Белый', 'Ақ', 'White'], ['#f1f0ea', '#d8d8d3']],
   ['7024', ['Антрацит', 'Антрацит', 'Anthracite'], ['#474a50', '#393d44']],
 ];
+
+const terraceDimensions = ['Ширина 7 м · Вылет 4 м', 'Ені 7 м · Шығыңқы ұзындығы 4 м', 'Width 7 m · Projection 4 m'];
 
 const models = [
   {
@@ -20,7 +22,8 @@ const models = [
       'When closed, the front rail meets the aluminium cassette. The fabric and folding arms retract inside, where they are sheltered from precipitation and dust.',
     ],
     use: ['Террасы и летние площадки', 'Террасалар мен жазғы алаңдар', 'Terraces and outdoor seating'],
-    detail: ['Короб 155 × 247 мм', 'Қорап 155 × 247 мм', '155 × 247 mm cassette'],
+    detail: terraceDimensions,
+    price: ['100 000 ₸/м²', '100 000 ₸/м²', '100,000 ₸/m²'],
   },
   {
     kind: 'open',
@@ -32,7 +35,8 @@ const models = [
       'Two folding arms extend the fabric. When it retracts, the fabric rolls onto the tube and the arms remain visible. A valance hangs from the front edge.',
     ],
     use: ['Веранды кафе, террасы и зоны у бассейна', 'Кафе верандалары, террасалар және бассейн маңы', 'Café terraces, patios and poolsides'],
-    detail: ['Открытый вал и волан', 'Ашық білік пен мата жиегі', 'Exposed roller and valance'],
+    detail: terraceDimensions,
+    price: ['85 000 ₸/м²', '85 000 ₸/м²', '85,000 ₸/m²'],
   },
   {
     kind: 'window',
@@ -44,7 +48,8 @@ const models = [
       'Shades an individual window or storefront. Width, projection and position above the glazing are chosen to suit the opening and façade.',
     ],
     use: ['Окна и витрины', 'Терезелер мен витриналар', 'Windows and storefronts'],
-    detail: ['Локальная тень над проёмом', 'Ойық үстіне көлеңке түсіреді', 'Shade above a single opening'],
+    detail: ['Ширина 2 м · Вылет 1,5 м', 'Ені 2 м · Шығыңқы ұзындығы 1,5 м', 'Width 2 m · Projection 1.5 m'],
+    price: ['85 000 ₸/м²', '85 000 ₸/м²', '85,000 ₸/m²'],
   },
 ];
 
@@ -54,6 +59,8 @@ const labels = {
   open: ['Раскрыть маркизу', 'Маркизаны ашу', 'Extend awning'],
   close: ['Сложить маркизу', 'Маркизаны жинау', 'Retract awning'],
   fabricFinish: ['Ткань', 'Мата', 'Fabric'],
+  windLoad: ['Ветровая нагрузка до 25 м/с', 'Жел жүктемесі 25 м/с дейін', 'Wind load up to 25 m/s'],
+  productionTime: ['Срок изготовления от 10 до 30 рабочих дней', 'Дайындау мерзімі 10–30 жұмыс күні', 'Production time of 10–30 working days'],
   solid: ['Sauleda · Однотонные', 'Sauleda · Бір түсті', 'Sauleda · Solid'],
   striped: ['Sauleda · Полосатые', 'Sauleda · Жолақты', 'Sauleda · Striped'],
   dicksonSolid: ['Dickson · Однотонные', 'Dickson · Бір түсті', 'Dickson · Solid'],
@@ -73,10 +80,10 @@ if (section) initViewer(section, {
   finishes: [
     {
       selector: '.awning-profile-finish',
-      forModel: kind => kind === 'cassette' ? {
-          key: 'cassette-profile', initial: '7024', title: viewerLabels.frameFinish,
-          groups: [[viewerLabels.frameFinish, frames]], profile: true,
-      } : null,
+      forModel: kind => ({
+        key: `${kind}-profile`, initial: kind === 'cassette' ? '7024' : '9016', title: viewerLabels.frameFinish,
+        groups: [[viewerLabels.frameFinish, frames]], profile: true,
+      }),
     },
     {
       selector: '.awning-fabric-finish',
