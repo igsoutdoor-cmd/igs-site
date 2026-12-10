@@ -678,7 +678,7 @@ img,video{max-width:100%}
   .articles-page .header-space,.article-page .header-space{display:none}
   .site-header .logo-brand{margin-right:0}
   .site-header .desktop-nav{order:2;margin-left:auto}
-  .site-header .header-phone{order:1;font-size:clamp(.75rem,.9vw,.95rem)}
+  .site-header .header-phone{order:1;font-size:clamp(1rem,1.3vw,1.25rem)}
   .site-header .menu-toggle{display:none}
   .site-header .header-cta{display:inline-flex;order:3}
   .site-header .language-switcher{order:4}
