@@ -1,5 +1,5 @@
 import { initViewer, viewerLabels } from './product-viewer.js?v=dickson-20261210';
-import { makeAwning } from './awning-models.js?v=dickson-20261210';
+import { makeAwning } from './awning-models.js?v=opera-20261210';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
 
@@ -79,8 +79,8 @@ if (section) initViewer(section, {
         }
       : {
           key: kind, initial: index === 1 ? '1476' : '2165', title: labels.fabricFinish,
-          groups: [[labels.dicksonSolid, dicksonSolids], [labels.dicksonStripe, dicksonStripes],
-            [labels.dicksonOpera, dicksonMotifs], [labels.solid, solidFabrics], [labels.striped, stripedFabrics]],
+          groups: [[labels.solid, solidFabrics], [labels.striped, stripedFabrics],
+            [labels.dicksonSolid, dicksonSolids], [labels.dicksonStripe, dicksonStripes], [labels.dicksonOpera, dicksonMotifs]],
         },
   }],
 });
