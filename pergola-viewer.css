@@ -1,0 +1,101 @@
+.pergola-viewer {
+  scroll-margin-top: .4rem;
+}
+
+.pergola-viewer .awning-model-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pergola-viewer .awning-model-tab {
+  min-height: 44px;
+  padding-inline: .4rem;
+}
+
+.pergola-viewer .awning-finishes {
+  margin-bottom: .65rem;
+}
+
+.pergola-profile .awning-finish-choices fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pergola-fabric .awning-finish-choices fieldset {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pergola-viewer .awning-finish-choices label {
+  min-height: 44px;
+}
+
+.pergola-viewer .awning-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: auto;
+}
+
+.pergola-viewer .awning-model-actions button {
+  min-height: 44px;
+}
+
+.pergola-viewer .pergola-light {
+  border: 1px solid var(--viewer-line);
+  border-radius: 999px;
+  padding: .6rem .85rem;
+  background: #f9f7f1;
+  color: var(--viewer-ink);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.pergola-viewer .pergola-light:hover,
+.pergola-viewer .pergola-light[aria-pressed="true"] {
+  border-color: #a87930;
+  background-color: #f3e4c5;
+}
+
+.pergola-viewer .awning-viewer-fallback {
+  background: #f1eee7;
+}
+
+.pergola-viewer .awning-mobile-actions {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .pergola-viewer .awning-stage {
+    height: clamp(365px, 68vw, 585px);
+  }
+
+  .pergola-viewer .awning-stage canvas {
+    touch-action: pan-y !important; /* OrbitControls sets an inline touch-action. */
+  }
+
+  .pergola-viewer .awning-view-actions {
+    left: .65rem;
+    right: .65rem;
+    bottom: .65rem;
+    justify-content: flex-end;
+  }
+
+  .pergola-viewer .awning-mobile-actions:has(.awning-model-actions:not([hidden])) {
+    display: block;
+    padding: .75rem .5rem;
+    border-top: 1px solid var(--viewer-line);
+    background: #f9f7f1;
+  }
+
+  .pergola-viewer .awning-mobile-actions .awning-model-actions {
+    justify-content: center;
+  }
+
+  .pergola-viewer .awning-model-actions button {
+    font-size: .78rem;
+    margin: 0;
+  }
+
+  .pergola-viewer .awning-view-actions [data-view-action] {
+    width: 44px;
+    height: 44px;
+  }
+}

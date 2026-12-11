@@ -61,7 +61,7 @@ function swatchBackground(bands, { paintMotif } = {}) {
 
 export function initViewer(section, {
   models, labels, makeModel, view, finishes, shadow,
-  initialProgress = 1, preserveMotion = false,
+  initialProgress = 1, initialTarget = 1, preserveMotion = false,
 }) {
   const stage = section.querySelector('.awning-stage');
   const canvas = stage.querySelector('canvas');
@@ -69,6 +69,9 @@ export function initViewer(section, {
   const fallback = section.querySelector('.awning-viewer-fallback');
   const hint = stage.querySelector('.awning-viewer-hint');
   const action = section.querySelector('.awning-motion-button');
+  const modelActions = action.closest('.awning-model-actions') ?? action;
+  const lightAction = modelActions.querySelector('[data-viewer-light]');
+  const mobileActions = section.querySelector('.awning-mobile-actions');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
   const info = section.querySelector('.awning-model-panel');
   const modelPrice = info.querySelector('.awning-model-price');
@@ -84,7 +87,8 @@ export function initViewer(section, {
   let renderer;
   let activeModel;
   let progress = initialProgress;
-  let target = 1;
+  let target = initialTarget;
+  let lightsOn = false;
   let transition;
   let frame;
   let controls;
@@ -243,7 +247,7 @@ export function initViewer(section, {
     if (!preserveMotion) {
       transition = null;
       progress = initialProgress;
-      target = 1;
+      target = initialTarget;
     }
     activeModel?.group.removeFromParent();
     const { kind } = models[index];
@@ -251,6 +255,7 @@ export function initViewer(section, {
     activeModel = cache.get(kind);
     scene.add(activeModel.group);
     activeModel.update(progress);
+    if (lightAction) updateLighting();
     pickers.forEach(prepareFinishPicker);
     action.textContent = t(target ? labels.close : labels.open);
     resetView();
@@ -287,6 +292,13 @@ export function initViewer(section, {
         select(requestedIndex);
       };
     };
+  }
+
+  function updateLighting() {
+    activeModel.setLighting(lightsOn);
+    lightAction.textContent = t(lightsOn ? labels.lightOff : labels.lightOn);
+    lightAction.setAttribute('aria-pressed', String(lightsOn));
+    requestRender();
   }
 
   function toggleModel() {
@@ -334,7 +346,7 @@ export function initViewer(section, {
   function showFallback() {
     canvas.hidden = true;
     fallback.hidden = false;
-    action.hidden = true;
+    modelActions.hidden = true;
     viewActions.hidden = true;
     hint.hidden = true;
     for (const { element } of pickers) element.hidden = true;
@@ -377,6 +389,10 @@ export function initViewer(section, {
   });
   viewButtons.forEach(button => button.addEventListener('click', () => moveView(button.dataset.viewAction)));
   action.addEventListener('click', toggleModel);
+  lightAction?.addEventListener('click', () => {
+    lightsOn = !lightsOn;
+    updateLighting();
+  });
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     renderer = null;
@@ -393,19 +409,19 @@ export function initViewer(section, {
     if (pickers.some(({ element }) => element.contains(focusedElement))) {
       focusedElement.focus({ preventScroll: true });
     }
-    const destination = stackedViewer.matches ? viewActions : info;
-    if (action.parentElement !== destination) {
-      const focused = document.activeElement === action;
-      if (stackedViewer.matches) destination.prepend(action);
-      else destination.append(action);
-      if (focused) action.focus({ preventScroll: true });
+    const destination = stackedViewer.matches ? (mobileActions ?? viewActions) : info;
+    if (modelActions.parentElement !== destination) {
+      const focused = modelActions.contains(focusedElement);
+      if (stackedViewer.matches) destination.prepend(modelActions);
+      else destination.append(modelActions);
+      if (focused) focusedElement.focus({ preventScroll: true });
     }
     hint.hidden = stackedViewer.matches;
   }
   stackedViewer.addEventListener('change', placeControls);
   placeControls();
   canvas.hidden = false;
-  action.hidden = false;
+  modelActions.hidden = false;
   viewActions.hidden = false;
   resize();
   showModel(0);
