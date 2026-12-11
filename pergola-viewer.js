@@ -11,20 +11,26 @@ const models = [
       'Алюминий ламельдер бірге бұрылады. Жылы түсті жарық жолақтары ламельдер мен жақтауға кіріктірілген.',
       'The aluminium louvers tilt together. Warm light strips are built into the louvers and frame.',
     ],
-    use: ['Алюминиевая кровля', 'Алюминий шатыр', 'Aluminium roof'],
-    detail: ['Поворот ламелей для регулировки тени', 'Көлеңкені ламельдерді бұру арқылы реттеу', 'Tilt the louvers to adjust the shade'],
+    use: [
+      'Снеговая нагрузка: 120–300 кг',
+      'Қар жүктемесі: 120–300 кг',
+      'Snow load: 120–300 kg',
+    ],
+    detail: ['Защищает от дождя', 'Жаңбырдан қорғайды', 'Protects against rain'],
+    price: ['от 275 000 ₸/м²', '275 000 ₸/м² бастап', 'From 275,000 ₸/m²'],
   },
   {
     kind: 'tent',
     name: ['Тентовая', 'Тентті', 'Retractable fabric'],
     title: ['Складной тент', 'Жиналмалы тент', 'Folding fabric canopy'],
     description: [
-      'Полотно движется по направляющим и собирается складками у задней балки. Тёплая подсветка встроена в поперечные профили.',
-      'Мата бағыттауыштармен қозғалып, артқы арқалықтың жанына қатпарланып жиналады. Жылы түсті жарық көлденең профильдерге кіріктірілген.',
-      'The canopy slides along the tracks and folds back to the rear beam. Warm light strips are built into the crossbars.',
+      'ПВХ-полотно движется по направляющим и собирается складками у задней балки. Тёплая подсветка встроена в поперечные профили.',
+      'ПВХ мата бағыттауыштармен қозғалып, артқы арқалықтың жанына қатпарланып жиналады. Жылы түсті жарық көлденең профильдерге кіріктірілген.',
+      'The PVC canopy slides along the tracks and folds back to the rear beam. Warm light strips are built into the crossbars.',
     ],
-    use: ['Складное ПВХ-полотно', 'Жиналмалы ПВХ мата', 'Folding PVC canopy'],
-    detail: ['Три цвета ткани', 'Матаның үш түсі', 'Three fabric colours'],
+    use: ['Снеговая нагрузка: 30 кг', 'Қар жүктемесі: 30 кг', 'Snow load: 30 kg'],
+    detail: ['Защищает от дождя', 'Жаңбырдан қорғайды', 'Protects against rain'],
+    price: ['от 250 000 ₸/м²', '250 000 ₸/м² бастап', 'From 250,000 ₸/m²'],
   },
 ];
 
