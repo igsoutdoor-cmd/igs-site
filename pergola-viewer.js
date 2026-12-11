@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=pergola-3d-20261211';
+import { initViewer, viewerLabels } from './product-viewer.js?v=mobile-controls-20261211';
 import { makePergola, paintPergolaFabric } from './pergola-models.js?v=20261211';
 
 const models = [

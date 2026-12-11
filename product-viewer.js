@@ -71,7 +71,6 @@ export function initViewer(section, {
   const action = section.querySelector('.awning-motion-button');
   const modelActions = action.closest('.awning-model-actions') ?? action;
   const lightAction = modelActions.querySelector('[data-viewer-light]');
-  const mobileActions = section.querySelector('.awning-mobile-actions');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
   const info = section.querySelector('.awning-model-panel');
   const modelPrice = info.querySelector('.awning-model-price');
@@ -409,7 +408,7 @@ export function initViewer(section, {
     if (pickers.some(({ element }) => element.contains(focusedElement))) {
       focusedElement.focus({ preventScroll: true });
     }
-    const destination = stackedViewer.matches ? (mobileActions ?? viewActions) : info;
+    const destination = stackedViewer.matches ? viewActions : info;
     if (modelActions.parentElement !== destination) {
       const focused = modelActions.contains(focusedElement);
       if (stackedViewer.matches) destination.prepend(modelActions);
