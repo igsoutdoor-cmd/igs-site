@@ -63,10 +63,6 @@
     height: clamp(365px, 68vw, 585px);
   }
 
-  .pergola-viewer .awning-stage canvas {
-    touch-action: pan-y !important; /* OrbitControls sets an inline touch-action. */
-  }
-
   .pergola-viewer .awning-view-actions {
     left: .65rem;
     right: .65rem;
