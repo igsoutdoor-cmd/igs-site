@@ -1,7 +1,7 @@
 import { MeshBasicMaterial, Vector3 } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, oval, rod, sides, span, turn } from './viewer-workshop.js?v=patio-20261212';
-import { makePergola } from './pergola-models.js?v=terrace-20261212';
-import { figure } from './viewer-people.js?v=atelier-20261212';
+import { batch, box, finish, group, oval, rod, sides, span, turn } from './viewer-workshop.js?v=vista-20261212';
+import { makePergola } from './pergola-models.js?v=vista-20261212';
+import { figure } from './viewer-people.js?v=vista-20261212';
 
 // This setting is independent of the product: anything added here, including
 // food, serving pieces and foliage, disappears completely in the studio.

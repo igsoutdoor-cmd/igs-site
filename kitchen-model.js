@@ -1,8 +1,8 @@
 import {
-  ExtrudeGeometry, Mesh, PlaneGeometry, Shape, Vector3,
+  CylinderGeometry, ExtrudeGeometry, Mesh, PlaneGeometry, Shape, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, oval, rod, sides, span, texture, turn } from './viewer-workshop.js?v=patio-20261212';
-import { dress, guests } from './kitchen-settings.js?v=patio-20261212';
+import { batch, box, finish, group, oval, rod, sides, span, texture, turn } from './viewer-workshop.js?v=vista-20261212';
+import { dress, guests } from './kitchen-settings.js?v=vista-20261212';
 
 // Reconstructed from the straight showroom unit. These are proportions
 // for the illustration, not fabrication dimensions or a technical drawing.
@@ -74,13 +74,34 @@ function boardTexture() {
   return texture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#e7bd8b';
     ctx.fillRect(0, 0, w, h);
+    // Edge-glued oak strips with flowing grain and a few darker pores.
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = ['#99602f15', '#fff7c626', '#692f0712'][i % 3];
+      ctx.fillRect(i * w / 8, 0, w / 8, h);
+    }
     for (let i = 0; i < w; i++) {
-      ctx.fillStyle = i % 11 ? '#89582419' : '#fff2cc66';
-      ctx.fillRect(i, 0, 1, h);
-      ctx.fillStyle = '#6c482319';
-      ctx.fillRect(i, Math.sin(i * .37) * 270, .8, 230);
+      ctx.strokeStyle = i % 5 ? '#80451926' : '#fff4c477';
+      ctx.beginPath();
+      for (let y = 0; y <= h; y += 8) {
+        const bend = Math.sin(y * .017 + i * .05) * 3 + Math.cos(y * .031 + i * .033) * 2;
+        ctx.lineTo(i + bend + .4 * Math.sin(i * y), y);
+      }
+      ctx.stroke();
     }
   });
+}
+
+function brushedSteel() {
+  const grain = texture(128, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#faf9f8';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < h; i++) {
+      ctx.fillStyle = i % 5 ? '#66646018' : '#a19e9a30';
+      ctx.fillRect(0, i, w * (.68 + .32 * Math.cos(i * 11)), 1);
+    }
+  });
+  grain.anisotropy = 4;
+  return grain;
 }
 
 export function makeKitchen() {
@@ -90,13 +111,16 @@ export function makeKitchen() {
   const black = finish('#26282b', .49, .4);
   const graphite = finish('#313337', .46, .38);
   const dark = finish('#151719', .57, .3);
-  const steel = finish('#c0bdb4', .26, .79);
-  const satin = finish('#898987', .37, .61);
+  const brushed = brushedSteel();
+  const steel = finish('#d2d0ca', .28, .8, { map: brushed, roughnessMap: brushed });
+  const satin = finish('#999892', .43, .64, { map: brushed, roughnessMap: brushed });
   const cast = finish('#525354', .49, .45);
   const brass = finish('#bf9d63', .31, .74);
   const ceramic = finish('#fff3db', .62, .01);
   const rubber = finish('#19181b', .85, .01);
-  const worktop = finish('#ffffff', .34, .16, { map: counterTexture() });
+  const stone = counterTexture();
+  stone.anisotropy = 4;
+  const worktop = finish('#ffffff', .32, .12, { map: stone, bumpMap: stone, bumpScale: .00025 });
   const wood = finish('#fff4df', .77, .02, { map: boardTexture() });
   const blue = finish('#294692', .22, .44, { emissive: '#0c27ca' });
   const aperture = finish('#374861', .17, .19, { transparent: true, opacity: .48,
@@ -179,11 +203,17 @@ export function makeKitchen() {
       if ((j + 4 * i) % 5 === 2 || i === 1 && j === -2) continue;
       const x = fridge + j * .079;
       const withNeck = (i + j) % 2 !== 0;
-      rod(body, withNeck ? bottle : steel, x, y + .064, .292, .031, .111);
+      rod(body, withNeck ? bottle : steel, x, y + .059, .292, .031, .099);
       rod(body, withNeck ? label : blue, x, y + .065, .292, .032, .058);
       if (withNeck) {
-        rod(body, bottle, x, y + .131, .292, .016, .031);
+        const shoulder = new Mesh(new CylinderGeometry(.016, .031, .019, 28), bottle);
+        shoulder.position.set(x, y + .1175, .292);
+        body.add(shoulder);
+        rod(body, bottle, x, y + .137, .292, .016, .02);
         rod(body, brass, x, y + .149, .292, .017, .007);
+      } else {
+        rod(body, satin, x, y + .112, .292, .029, .008);
+        rod(body, steel, x, y + .116, .292, .031, .003);
       }
     }
   }
@@ -271,7 +301,9 @@ export function makeKitchen() {
     button(body, dark, x, .782, .368, .052, .026);
     button(body, satin, x, .782, .387, .044, .026);
     button(body, graphite, x, .782, .401, .04, .006);
-    box(body, ceramic, x, .812, .405, .003, .014, .002);
+    button(body, satin, x, .782, .404, .032, .003);
+    button(body, graphite, x, .782, .406, .03, .003);
+    box(body, ceramic, x, .812, .408, .004, .014, .002);
     for (let i = -4; i <= 4; i++) {
       const a = i * .394;
       box(body, satin, x + .063 * Math.sin(a), .782 + .063 * Math.cos(a), .349,
@@ -357,6 +389,7 @@ export function makeKitchen() {
       .rotation.z = -i * .431;
   }
   box(gauge, brass, -.009, .011, .016, .003, .028, .001).rotation.z = .73;
+  button(gauge, steel, 0, 0, .017, .0045, .002);
   box(gauge, brass, 0, -.069, .006, .071, .021, .006, .002);
   gauge.rotation.x = -.509;
   gauge.position.set(0, .145, .456);

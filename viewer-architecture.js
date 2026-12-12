@@ -1,4 +1,54 @@
-import { PlaneGeometry } from './assets/vendor/three-awning-0.183.2.min.js';
+import { CylinderGeometry, MeshBasicMaterial, PlaneGeometry } from './assets/vendor/three-awning-0.183.2.min.js';
+
+// Cache two small source images per season. Each location owns its GPU textures
+// and can dispose them independently. Painting never consumes the layout seed.
+const foliageTiles = new Map();
+function foliage(texture, snow) {
+  let seed = 8927;
+  const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const tile = (key, size, draw, repeat = 1) => texture(size, size, (ctx, w, h) => {
+    const name = key + (snow ? '-snow' : '');
+    if (foliageTiles.has(name)) {
+      ctx.drawImage(foliageTiles.get(name), 0, 0);
+      return;
+    }
+    draw(ctx, w, h);
+    foliageTiles.set(name, ctx.canvas);
+  }, repeat, repeat);
+  const turf = tile('grass', 256, (ctx, w, h) => {
+    ctx.fillStyle = snow ? '#edf2f7' : '#788e5b';
+    ctx.fillRect(0, 0, w, h);
+    const colours = snow ? ['#fff7ed40', '#b1c9d620', '#ffffff56', '#e7ecef45']
+      : ['#37502f5a', '#60734272', '#f9eaac59', '#b9c57b66'];
+    for (let i = 0; i < 3800; i++) {
+      ctx.fillStyle = colours[i % colours.length];
+      ctx.fillRect(rand() * w, rand() * h, .5 + rand(), .6 + rand() * 3.8);
+    }
+  }, 19);
+  // Small sprays of leaves, denser at the core. Alpha testing keeps the
+  // gaps in the silhouette without adding transparent draw calls per tree.
+  const crown = tile('crown', 256, ctx => {
+    const tones = snow ? ['#5a6d59', '#98a898', '#c6d6d1', '#e6eef2', '#f7fbff']
+      : ['#30472c', '#455c36', '#637d42', '#8c9e51', '#a6ae6a'];
+    for (let i = 0; i < 120; i++) {
+      const angle = i * 2.4;
+      const radius = Math.sqrt(rand()) * 100;
+      const x = 128 + Math.sin(angle) * radius;
+      const y = 128 + Math.cos(angle) * radius;
+      const tone = Math.floor((235 - y) / 100 + rand());
+      for (let j = 0; j < 19; j++) {
+        const t = rand() * Math.PI * 2;
+        const spread = rand() * 18;
+        ctx.fillStyle = tones[tone + (j % 2)];
+        ctx.beginPath();
+        ctx.ellipse(x + Math.sin(t) * spread, y + Math.cos(t) * spread,
+          2 + rand() * 2, 4 + rand() * 4, -t, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+  return { turf, crown };
+}
 
 // Installed views use metres in deck space. The podium, paving and rails all
 // share the same footprint, including on the three elevated sites.
@@ -35,28 +85,36 @@ export function buildSurroundings({
   const lodge = id === 'parking' && kind === 'tent';
   const timber = lodge || id === 'window' || id === 'veranda' || (house && id === 'garden' && kind === 'tent');
   const roadway = stone(snow ? '#ced4dc' : rain ? '#424f56' : '#788184', { roughness: rain ? .49 : .86 });
-  // Seeded, tiled mottling keeps lawns and distant canopies legible from the
-  // overview without a network asset or thousands of faraway leaf meshes.
-  function flecks(size, repeat, count, span) {
-    return texture(size, size, (ctx, w, h) => {
-      ctx.fillStyle = snow ? '#fafcff' : '#dddddd';
-      const colours = snow ? ['#fff7ed40', '#b1c9d620', '#ffffff56', '#e7ecef45']
-        : ['#47644332', '#5e614956', '#ffffe897', '#ebfac383'];
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < count; i++) {
-        const x = random() * w;
-        const y = random() * h;
-        ctx.fillStyle = colours[i % colours.length];
-        ctx.beginPath();
-        ctx.ellipse(x, y, span * (.17 + random() * .63), span * (.43 + random()), random() * Math.PI, 0, 2 * Math.PI);
-        ctx.fill();
-      }
-    }, repeat, repeat);
+  const tiles = foliage(texture, snow);
+  const turf = stone('#ffffff', { map: tiles.turf });
+  const canopy = stone('#ffffff', { map: tiles.crown, side: 2, alphaTest: .38 });
+  // A single ground stamp gives the distant plantings and houses contact
+  // shadows outside the limited shadow camera. No separate tree shadow pass.
+  let shade;
+  if (!rooftop) {
+    const map = texture(512, 512, (ctx, w, h) => {
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(w / 56, h / 56);
+      shade = (parent, x, z, rx, rz, opacity) => {
+        const angle = parent.rotation.y;
+        ctx.save();
+        ctx.translate(parent.position.x, parent.position.z);
+        ctx.rotate(-angle);
+        ctx.translate(x, z);
+        ctx.scale(rx, rz);
+        const ramp = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        ramp.addColorStop(0, '#172217');
+        ramp.addColorStop(.52, '#17221785');
+        ramp.addColorStop(1, '#17221700');
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = ramp;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
+      };
+    });
+    const shadow = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+    add(root, new PlaneGeometry(56, 56), shadow, 0, street + .008, 0, false).rotation.x = -turn;
   }
-  // Consume the same seed sequence in every weather so that planting
-  // and neighbouring buildings never jump when the conditions change.
-  const turf = stone(snow ? '#e3e9f1' : '#7d9969', { map: flecks(384, 19, 7000, 2.47) });
-  const canopy = stone(snow ? '#bccebf' : '#698662', { map: flecks(256, 2, 3200, 4.5) });
   const blossom = stone(snow ? '#eef3f7' : id === 'garden' ? '#9583af' : '#c26857');
   const lamp = stone('#fff4cd', { emissive: night ? '#ffd297' : '#332111' });
 
@@ -87,10 +145,29 @@ export function buildSurroundings({
     part.scale.set(w, h, d);
     return part;
   }
+  // Fold two intersecting sprays around the branch and tilt a third for
+  // overhead views. All crowns batch into one mesh, including the hedges.
+  const spray = new PlaneGeometry(2, 2, 2, 2);
+  const points = spray.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    points.setZ(i, .29 * (1 - points.getX(i) ** 2 - points.getY(i) ** 2));
+  }
+  spray.computeVertexNormals();
+  const branchShape = new CylinderGeometry(.32, 1, 1, 6, 1, true);
+  function cluster(parent, x, y, z, radius, height, angle) {
+    for (let i = 0; i < 3; i++) {
+      const part = add(parent, spray, canopy, x, y, z, false);
+      part.rotation.set(i === 2 ? -1.22 : -.24, angle + i * 1.59, 0, 'YXZ');
+      part.scale.set(radius, i === 2 ? radius : height, Math.min(radius, height));
+    }
+  }
   function tree(parent, x, z, size, base = street, slim = false) {
     size *= .71 + random() * .36;
     const span = size * (slim ? .112 : .232);
-    const trunk = distant(parent, trim, x, base + size * .29, z, size * .039, size * .59, size * .039);
+    shade?.(parent, x, z, span * 2.24, span * 1.84, .46);
+    shade?.(parent, x, z, .52, .52, .65);
+    const trunk = add(parent, branchShape, trim, x, base + size * .36, z, false);
+    trunk.scale.set(size * .024, size * .73, size * .024);
     trunk.rotation.z = random() * .105 - .056;
     for (let i = 0; i < 9; i++) {
       const t = i * 2.4 + random() * .39;
@@ -100,14 +177,14 @@ export function buildSurroundings({
       const rise = size * (.48 + .061 * i);
       const spread = span * (.5 + random() * .37);
       if (i < 4) {
-        const branch = distant(parent, trim, x + sin * reach * .47, base + rise * .786, z + cos * reach * .47,
-          size * .021, Math.hypot(rise * .494, reach), size * .019);
+        const branch = add(parent, branchShape, trim, x + sin * reach * .47, base + rise * .77, z + cos * reach * .47, false);
+        branch.scale.set(size * .015, Math.hypot(rise * .494, reach), size * .015);
         branch.rotation.order = 'YXZ';
         branch.rotation.y = t;
         branch.rotation.x = Math.atan2(reach, rise * .494);
       }
-      oval(parent, snow && i > 6 ? ivory : canopy, x + sin * reach, base + rise, z + cos * reach,
-        spread, size * (slim ? .195 : .113) * (.81 + random() * .54), spread * .82).rotation.y = t;
+      cluster(parent, x + sin * reach, base + rise, z + cos * reach,
+        spread * 1.31, size * (slim ? .225 : .156) * (.81 + random() * .54), t);
     }
   }
   function border(x, z, length, angle = 0, height = .42) {
@@ -234,12 +311,22 @@ export function buildSurroundings({
       distant(root, turf, s * 5.1, street + .048, back - 3.2, 7.8, .114, 4.6);
       for (const x of [3, 6]) tree(root, s * x, back - 2.7, 4.5 + random() * 2);
     }
+    const windscreen = new CylinderGeometry(.51, .74, .49, 4, 1, true, Math.PI / 4);
+    const wheel = new CylinderGeometry(.31, .31, .185, 12);
     for (const [x, lane, paint] of [[-7, -1.55, ivory], [-2.2, 1.65, trim], [9.3, -1.4, plaster]]) {
-      const vehicle = at(x, avenue + lane);
-      distant(vehicle, paint, 0, street + .56, 0, 4.1, .68, 1.8);
-      distant(vehicle, dark, .16, street + 1.05, 0, 2.53, .48, 1.66);
-      distant(vehicle, paint, .16, street + 1.32, 0, 2.17, .086, 1.62);
-      for (const sign of side) for (const sz of side) oval(vehicle, dark, sign * 1.29, street + .305, sz * .85, .31, .31, .145);
+      const vehicle = at(x, avenue + lane, lane > 0 ? Math.PI : 0);
+      distant(vehicle, paint, 0, street + .56, 0, 4.1, .68, 1.8, .19);
+      add(vehicle, windscreen, glass, -.13, street + 1.11, 0, false).scale.set(2.74, 1, 1.58);
+      distant(vehicle, paint, -.13, street + 1.349, 0, 2.08, .104, 1.19, .052);
+      for (const sz of side) {
+        distant(vehicle, lamp, 2.034, street + .653, sz * .537, .049, .099, .354);
+        distant(vehicle, dark, -.24, street + 1.101, sz * .71, .06, .521, .038).rotation.x = -sz * .49;
+        for (const sign of side) {
+          const x = sign * 1.29;
+          add(vehicle, wheel, dark, x, street + .332, sz * .85, false).rotation.x = turn;
+          oval(vehicle, plaster, x, street + .332, sz * .94, .175, .175, .027);
+        }
+      }
     }
   }
   // Separate façade assemblies sit behind the existing mounting plane; its
@@ -479,11 +566,44 @@ export function buildSurroundings({
       if (j % 3 === offset % 3 || (urban && j % 2)) {
         const h = (urban ? 4.1 : 2.29) + random() * 1.65;
         const w = 4.55 + random() * 1.07;
+        shade(plot, 0, 0, w * .92, 3.64, .51);
         distant(plot, j % 2 ? masonry : plaster, 0, h / 2 + street, 0, w, h, 3.6);
-        distant(plot, timber ? trim : dark, 0, h + street, 0, w + .22, .128, 3.83);
+        const top = street + h;
+        const roof = snow ? plaster : timber ? trim : dark;
+        const floors = urban ? 2 : 1;
+        const level = h / floors;
+        // Overhanging eaves, staggered setbacks and raised sills give the
+        // perimeter depth as the camera moves past the product.
+        if (!urban && (timber || j % 2)) {
+          const pitch = .35;
+          const rise = Math.tan(pitch) * w / 2;
+          const end = new PlaneGeometry(w, rise);
+          end.attributes.position.setX(0, 0);
+          end.attributes.uv.setX(0, .5);
+          end.setIndex([2, 3, 0]);
+          add(plot, end, masonry, 0, top + rise / 2, 1.8, false);
+          for (const s of side) {
+            distant(plot, roof, s * w / 4, top + rise / 2, 0,
+              w / (2 * Math.cos(pitch)) + .33, .15, 4.18).rotation.z = -s * pitch;
+          }
+          distant(plot, masonry, -w * .31, top + .5, -.52, .45, 1.13, .58);
+          distant(plot, dark, -w * .31, top + 1.08, -.52, .52, .074, .67);
+        } else {
+          distant(plot, roof, 0, top, 0, w + .39, .16, 4.12);
+          distant(plot, ivory, 0, top + .091, 0, w + .42, .052, 4.15);
+          if (urban && j % 3) {
+            distant(plot, trim, w * .147, top + .59, -.29, w * .49, .96, 2.14);
+            distant(plot, roof, w * .147, top + 1.1, -.29, w * .51, .103, 2.26);
+          }
+        }
         for (const sx of side) {
-          for (let k = 0; k < (urban ? 2 : 1); k++) {
-            distant(plot, glass, sx * w * .225, (k + .52) * h / (urban ? 2 : 1), 1.822, w * .35, h * (urban ? .29 : .57), .063);
+          const x = sx * w * .225;
+          for (let k = 0; k < floors; k++) {
+            const y = street + (k + .52) * level;
+            distant(plot, dark, x, y, 1.826, w * .357, level * .64, .089);
+            distant(plot, glass, x, y, 1.876, w * .33, level * .59, .024);
+            distant(plot, dark, x + sx * .24, y, 1.9, .051, level * .6, .052);
+            distant(plot, ivory, x, y - level * .32, 1.91, w * .38, .086, .28);
           }
         }
       } else {
@@ -552,12 +672,13 @@ export function buildSurroundings({
     const end = house ? -3.81 : 1.47;
     for (let i = 0; i < 9; i++) {
       const x = (house ? 6.39 : 7.99) + Math.sin(i * .53) * .45;
-      oval(root, canopy, x, .143, end + i * 1.14, .71, .23 + random() * .196, .696);
+      cluster(root, x, .143, end + i * 1.14, .86, .32 + random() * .196, i * 2.4);
     }
     for (const s of side) {
       const bed = at(s * 5.54, 7.37, s * -.47);
-      distant(bed, leaves[0], 0, .187, 0, 6.42, .524, .76);
-      for (let i = 0; i < 19; i++) oval(bed, canopy, i * .33 - 2.97, .397, 0, .35, .276, .383);
+      shade(bed, 0, 0, 4.6, 1.18, .64);
+      distant(bed, soil, 0, .004, 0, 6.42, .12, .72);
+      for (let i = 0; i < 19; i++) cluster(bed, i * .33 - 2.97, .304, 0, .52, .46 + .061 * Math.sin(i), i * 2.4);
     }
   }
 
@@ -578,7 +699,7 @@ export function buildSurroundings({
         tree(root, x, -16.84 - random() * 3.25, 4.56 + random() * 3.45, street, true);
       }
       for (let i = 0; i < 27; i++) {
-        oval(root, canopy, i * .64 - 8.4, .142, -3.32 - random() * .19, .513, .318 + random() * .46, .55);
+        cluster(root, i * .64 - 8.4, .142, -3.32 - random() * .19, .67, .41 + random() * .46, i * 2.4);
       }
       for (let i = 0; i < 7; i++) block(root, ivory, 0, .004, 5.371 + i * .41, 3.24, .007, .219);
       for (const s of side) {

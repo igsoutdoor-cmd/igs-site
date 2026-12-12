@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=patio-20261212';
-import { makeKitchen } from './kitchen-model.js?v=patio-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { makeKitchen } from './kitchen-model.js?v=vista-20261212';
 
 const section = document.querySelector('.kitchen-viewer');
 if (section) initViewer(section, {
@@ -27,9 +27,9 @@ if (section) initViewer(section, {
     ],
   },
   makeModel: makeKitchen,
-  view: () => ({ center: [0, .72, 0], offset: [-1.42, 1.22, 3.04], minAspect: 1.43 }),
+  view: () => ({ center: [-.066, .60, 0], offset: [-1.42, 1.22, 3.04], minAspect: 1.43 }),
   locationView: (_, id) => ({
-    pergola: { center: [0, 1.21, .58], offset: [-2.04, 2.44, 7.43], minAspect: 1.18 },
+    pergola: { center: [0, 1.05, .58], offset: [-2.04, 2.44, 7.43], minAspect: 1.18 },
     veranda: { center: [.04, .91, .04], offset: [-2.1, 1.23, 4.47], minAspect: 1.28 },
     pool: { center: [.04, .84, .04], offset: [-2.73, 1.68, 3.89], minAspect: 1.23 },
   })[id],

@@ -1,5 +1,5 @@
 import { Mesh, PlaneGeometry } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, rod, sides, texture, turn } from './viewer-workshop.js?v=patio-20261212';
+import { batch, box, finish, group, rod, sides, texture, turn } from './viewer-workshop.js?v=vista-20261212';
 
 const width = 3.58;
 const height = 2.508;
@@ -12,7 +12,7 @@ const leafTop = height - .067;
 // A single two-sided pane with environment reflections, not overlapping
 // front and back alpha boxes. A faint edge tint reads even in the studio.
 function glassFinish() {
-  const map = texture(512, 512, (ctx, w, h) => {
+  const map = texture(256, 256, (ctx, w, h) => {
     const wash = ctx.createLinearGradient(0, 0, 0, h);
     for (const [p, c] of [[0, '#7799b5'], [.38, '#d2edf3'], [.64, '#adc7c8'], [1, '#688587']]) {
       wash.addColorStop(p, c);
@@ -20,14 +20,24 @@ function glassFinish() {
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, w, h);
     const glint = ctx.createLinearGradient(0, 0, w, h * .26);
-    for (const [p, a] of [[0, 0], [.29, 0], [.3, .35], [.48, .22], [.49, 0], [.53, .18], [.55, 0], [1, 0]]) {
+    for (const [p, a] of [[0, 0], [.19, 0], [.34, .22], [.51, 0], [.55, .09], [.62, 0], [1, 0]]) {
       glint.addColorStop(p, 'rgba(255,255,255,' + a + ')');
     }
     ctx.fillStyle = glint;
     ctx.fillRect(0, 0, w, h);
   });
-  return finish('#f3ffff', .12, .16, { map, side: 2, transparent: true, opacity: .32,
-    depthWrite: false, forceSinglePass: true, envMapIntensity: 1.48 });
+  const glass = finish('#f3ffff', .09, .14, { map, side: 2, transparent: true, opacity: .24,
+    depthWrite: false, forceSinglePass: true, envMapIntensity: 1.65 });
+  // Retain the standard environment shader. Strengthen its contribution
+  // at grazing angles without a second render pass for transmission.
+  glass.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float grazing = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
+      diffuseColor.a += 0.58 * pow(grazing, 3.0);
+      #include <opaque_fragment>
+    `);
+  };
+  return glass;
 }
 
 export function makeGlazing(kind, choices) {
@@ -72,6 +82,17 @@ export function makeGlazing(kind, choices) {
     return casing;
   }
 
+  function recessedPull(leaf, x) {
+    // Flush pull with a satin rim and finger lip on both sides. The
+    // clearance between adjacent rails stays intact when stacked.
+    for (const sign of sides) {
+      box(leaf, steel, x, -.155, sign * .017, .029, .214, .004, .002);
+      box(leaf, seal, x, -.155, sign * .0195, .018, .163, .002);
+      box(leaf, steel, x, -.094, sign * .021, .016, .013, .003);
+      for (const y of [-.061, -.249]) box(leaf, seal, x, y, sign * .019, .005, .002, .001);
+    }
+  }
+
   function sliding(w, framed, split) {
     const count = split ? 2 : 4;
     const lanes = Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * .047);
@@ -89,13 +110,13 @@ export function makeGlazing(kind, choices) {
         if (i === count - 1) {
           const x = -side * (leafWidth / 2 - (framed ? .022 : .086));
           if (framed) {
-            for (const sign of sides) {
-              box(leaf, steel, x, -.155, sign * .017, .029, .214, .004, .002);
-              box(leaf, seal, x, -.155, sign * .0195, .016, .163, .002);
-            }
+            recessedPull(leaf, x);
           } else {
             rod(leaf, steel, x, -.148, .008, .051, .027).rotation.x = turn;
-            rod(leaf, trim, x, -.148, .022, .023, .004).rotation.x = turn;
+            for (const side of sides) {
+              rod(leaf, trim, x, -.148, .008 + side * .014, .029, .004).rotation.x = turn;
+              box(leaf, steel, x, -.148, .008 + side * .017, .008, .042, .004, .002);
+            }
           }
         }
         batch(leaf);
@@ -128,7 +149,7 @@ export function makeGlazing(kind, choices) {
     for (let i = 0; i < 4; i++) {
       const leaf = group();
       pane(leaf, pitch - .011, leafTop - leafBase, true);
-      if (i === 3) box(leaf, steel, pitch / 2 - .027, -.16, .017, .028, .221, .005, .002);
+      if (i === 3) recessedPull(leaf, pitch / 2 - .027);
       batch(leaf);
       leaf.position.y = (leafTop + leafBase) / 2;
       leaves.push(leaf);
