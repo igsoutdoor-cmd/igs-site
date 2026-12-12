@@ -4,7 +4,7 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
-import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=district-20261212';
+import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=atelier-20261212';
 
 export const viewerLabels = {
   lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
@@ -87,7 +87,8 @@ function swatchBackground(bands, { paintMotif } = {}) {
 }
 
 export function initViewer(section, {
-  models, labels, makeModel, view, finishes, shadow,
+  models, labels, makeModel, view, finishes, shadow, locationView = installedView,
+  minDistance = 3.4, installedDistance = 4.25, installedLimit = 15,
   initialProgress = 1, initialTarget = 1, preserveMotion = false,
 }) {
   const stage = section.querySelector('.awning-stage');
@@ -138,7 +139,7 @@ export function initViewer(section, {
   let previousFrame = 0;
   let slowFrames = 0;
   const studioShadow = makeShadow(shadow);
-  const productView = () => (scenery ? installedView : view)(models[index].kind);
+  const productView = () => (scenery ? locationView : view)(models[index].kind, locationId);
 
   document.querySelectorAll('[data-awning-label]').forEach(element => {
     element.textContent = t(labels[element.dataset.awningLabel]);
@@ -172,7 +173,7 @@ export function initViewer(section, {
     button.setAttribute('aria-label', button.title);
   });
   canvas.setAttribute('aria-label', t(labels.screen));
-  section.querySelector('.awning-model-tabs').setAttribute('aria-label', t(labels.modelList));
+  section.querySelector('.awning-model-tabs')?.setAttribute('aria-label', t(labels.modelList));
 
   const scene = new Scene();
   const skyLight = new HemisphereLight(0xfffaf2, 0x93928b, 1.55);
@@ -197,17 +198,23 @@ export function initViewer(section, {
 
   function updateDescription() {
     const selected = models[index];
+    section.dataset.kind = selected.kind;
     tabs.forEach((tab, i) => {
       tab.textContent = t(models[i].name);
       tab.setAttribute('aria-selected', String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
     });
-    info.setAttribute('aria-labelledby', tabs[index].id);
+    if (tabs[index]) info.setAttribute('aria-labelledby', tabs[index].id);
     info.querySelector('h3').textContent = t(selected.title);
     info.querySelector('.awning-model-copy').textContent = t(selected.description);
     info.querySelector('.awning-model-use').textContent = t(selected.use);
     info.querySelector('.awning-model-detail').textContent = t(selected.detail);
     if (modelPrice) modelPrice.textContent = t(selected.price);
+  }
+
+  function actionLabel() {
+    const captions = models[index].actions || labels;
+    return t(target ? captions.close : captions.open);
   }
 
   function selectedFinish(picker) {
@@ -398,7 +405,7 @@ export function initViewer(section, {
     clearTimeout(wakeup);
     const installed = id !== 'studio';
     if (installed) {
-      scenery = makeLocation(models[index].kind, id, requestRender, weatherId);
+      scenery = makeLocation(models[index].kind, id, requestRender, weatherId, activeModel);
       scenery.animate(reducedMotion.matches ? 5 : 0, camera, progress, zipAmount);
       scene.add(scenery.group);
     }
@@ -431,8 +438,8 @@ export function initViewer(section, {
     controls.update();
     controls.maxPolarAngle = installed ? Math.PI / 2 : Math.PI;
     controls.minPolarAngle = installed ? .33 : 0;
-    controls.maxDistance = installed ? 15 : 16;
-    controls.minDistance = installed ? 4.25 : 3.4;
+    controls.maxDistance = installed ? installedLimit : 16;
+    controls.minDistance = installed ? installedDistance : minDistance;
     renderer.shadowMap.needsUpdate = true;
     requestRender();
   }
@@ -454,8 +461,9 @@ export function initViewer(section, {
       canvas.after(still);
     }
     const wasInstalled = Boolean(scenery);
+    const reframe = activeModel.reframeLocation && id !== locationId;
     installLocation(id);
-    if (wasInstalled !== Boolean(scenery)) resetView();
+    if (reframe || wasInstalled !== Boolean(scenery)) resetView();
     renderer.render(scene, camera);
     if (still) {
       dissolve = still.animate([
@@ -481,7 +489,8 @@ export function initViewer(section, {
       const model = makeModel(kind);
       model.group.traverse(object => {
         if (!object.isMesh || object.material.isMeshBasicMaterial) return;
-        object.castShadow = object.receiveShadow = true;
+        object.castShadow = !object.material.userData.noShadow;
+        object.receiveShadow = true;
       });
       cache.set(kind, model);
     }
@@ -490,7 +499,7 @@ export function initViewer(section, {
     installLocation(picker.sync(kind));
     pose();
     pickers.forEach(prepareFinishPicker);
-    action.textContent = t(target ? labels.close : labels.open);
+    action.textContent = actionLabel();
     resetView();
   }
 
@@ -558,7 +567,7 @@ export function initViewer(section, {
 
   function toggleModel() {
     target = 1 - target;
-    action.textContent = t(target ? labels.close : labels.open);
+    action.textContent = actionLabel();
     if (reducedMotion.matches) {
       transition = null;
       progress = target;
@@ -589,7 +598,7 @@ export function initViewer(section, {
   }
 
   tabs.forEach((tab, i) => tab.addEventListener('click', () => select(i)));
-  section.querySelector('.awning-model-tabs').addEventListener('keydown', event => {
+  section.querySelector('.awning-model-tabs')?.addEventListener('keydown', event => {
     const next = { ArrowLeft: requestedIndex - 1, ArrowRight: requestedIndex + 1, Home: 0, End: models.length - 1 }[event.key];
     if (next === undefined) return;
     event.preventDefault();
@@ -603,6 +612,7 @@ export function initViewer(section, {
     clearTimeout(wakeup);
     picker?.hide();
     canvas.hidden = true;
+    delete section.dataset.ready;
     fallback.hidden = false;
     modelActions.hidden = true;
     viewActions.hidden = true;
@@ -711,4 +721,14 @@ export function initViewer(section, {
   resize();
   showModel(0);
   section.dataset.ready = 'true';
+  // Reconfigure an installed assembly without rebuilding its surroundings
+  // or discarding the user's camera, chosen finish or current motor position.
+  return {
+    refreshVariant() {
+      if (!renderer) return;
+      updateDescription();
+      pose();
+      requestRender();
+    },
+  };
 }

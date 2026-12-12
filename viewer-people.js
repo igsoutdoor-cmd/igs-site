@@ -76,7 +76,7 @@ function sculpt(target, material, draw) {
   return result;
 }
 
-function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, path, doorway, hat }) {
+export function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, path, doorway, hat, cook }) {
   const cold = weather === 'snow';
   const wet = weather === 'rain';
   const swimming = action === 'swim';
@@ -124,6 +124,17 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
       }
       for (let i = 0; i < 3; i++) oval(cream, 0, .263 + i * .065, .134, .007, .007, .005);
     }
+  });
+  if (cook) sculpt(torso, material, (oval, box, loft) => {
+    const apron = '#34494a';
+    const edge = '#b38350';
+    loft(apron, [[-.125, .187 + width, .147], [.08, .176 + width, .145], [.22, .17 + width, .146]]);
+    box(apron, 0, .311, .133, .228, .222, .029, .012);
+    for (const s of [-1, 1]) {
+      box(edge, s * .083, .451, .115, .021, .131, .018, .005).rotation.x = -.38;
+      oval(edge, s * .082, .387, .149, .01, .01, .006);
+    }
+    box(edge, 0, .088, .146, .189, .017, .014);
   });
   sculpt(head, material, (oval, box, loft) => {
     loft(skin, [
@@ -237,7 +248,9 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
       const beat = Math.sin(t * 2.1);
       const wrist = hand.position;
       wrist.set(s * .173, seat ? .13 : -.072, seat ? .313 : .112);
-      if (s > 0 && tea) {
+      if (cook) {
+        cook.pose(s, wrist, torso);
+      } else if (s > 0 && tea) {
         wrist.set(.167 - .103 * lift, .199 + .344 * lift, .318 - .131 * lift);
         hand.rotation.x = -.36 * lift;
       } else if (s > 0 && umbrella) {
@@ -307,6 +320,12 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
     head.rotation.x = phone ? .53 + .035 * Math.sin(t * 2) : .102 + .059 * Math.sin(t * (second ? 2.4 : 1.62));
     torso.rotation.x = (phone ? .127 : .026) + .015 * Math.sin(t * 1.4);
     torso.rotation.y = path || doorway ? -.149 * step : .04 * Math.sin(t * .91);
+    if (cook) {
+      head.rotation.x = .57 + .05 * Math.sin(t * 1.42);
+      head.rotation.y = .19 + .08 * Math.sin(t * .85);
+      torso.rotation.x = .157 + .021 * Math.cos(t * 2);
+      torso.rotation.y = .025 * Math.sin(t * 1.03);
+    }
     if (swimming) {
       torso.rotation.x = 1.29;
       head.rotation.x = -1.14;
@@ -322,7 +341,12 @@ export function addGuests(root, kind, id, weather, z0, house) {
   const actors = [];
   const add = options => actors.push(figure(root, material, { ...options, weather }));
   const pergola = ['bioclimatic', 'tent', 'pergola'].includes(kind);
-  if (house) {
+  if (kind === 'panorama') {
+    // The folding leaves sweep outside the frame. No walking through glass.
+    add({ x: -.43, z: -.62, yaw: .34, seat: .434, action: 'tea' });
+    add({ x: .43, z: -.62, yaw: -.43, seat: .434, action: 'talk', second: true });
+    if (id === 'pool' && weather === 'day') add({ x: 3.02, z: 1.67, yaw: Math.PI, action: 'swim' });
+  } else if (house) {
     add({ x: .33, z: -.62, yaw: -.63, seat: .434, action: 'tea',
       hat: id === 'roof' && kind === 'bioclimatic' && weather === 'day' });
     add({ x: -.977, z: .765, second: true, action: 'phone',

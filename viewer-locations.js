@@ -1,12 +1,19 @@
 import { buildSurroundings, footprint } from './viewer-architecture.js?v=district-20261212';
 import { installLightPool } from './viewer-lights.js?v=terrace-20261212';
-import { addGuests } from './viewer-people.js?v=terrace-20261212';
+import { addGuests } from './viewer-people.js?v=atelier-20261212';
 import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, RepeatWrapping, RoundedBoxGeometry, SphereGeometry, SRGBColorSpace, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
+const glazedOpenings = ['loggia', 'veranda', 'cafe'];
+const isGlazing = kind => kind === 'sliding' || kind === 'folding' || kind === 'guillotine';
 const locations = {
+  sliding: glazedOpenings,
+  folding: glazedOpenings,
+  guillotine: glazedOpenings,
+  panorama: ['roof', 'garden', 'pool'],
+  kitchen: ['cafe', 'garden', 'pool'],
   cassette: ['balcony', 'garden', 'cafe'],
   open: ['veranda', 'cafe', 'pool'],
   window: ['window', 'boutique', 'kiosk'],
@@ -29,6 +36,12 @@ const names = {
   roof: ['Крыша', 'Шатыр', 'Rooftop'],
   parking: ['Парковка', 'Тұрақ', 'Carport'],
   loggia: ['Лоджия', 'Лоджия', 'Loggia'],
+};
+
+const kitchenLocations = {
+  cafe: ['Загородное кафе', 'Қала сыртындағы кафе', 'Country café'],
+  garden: ['Дача', 'Саяжай', 'Country house'],
+  pool: ['У бассейна', 'Бассейн маңы', 'Poolside'],
 };
 
 // Native menu for touch / assistive technology and step buttons for quick comparisons.
@@ -83,7 +96,8 @@ export function locationPicker(stage, t, choose) {
       const options = ['studio', ...locations[kind]];
       const selected = options.includes(select.value) ? select.value
         : select.value ? options[1] : 'studio';
-      select.replaceChildren(...options.map(id => new Option(t(names[id]), id)));
+      const choices = kind === 'kitchen' ? kitchenLocations : names;
+      select.replaceChildren(...options.map(id => new Option(t(choices[id] || names[id]), id)));
       select.value = selected;
       syncWeather();
       return selected;
@@ -255,6 +269,7 @@ function precipitation(root, weather, kind, random, house) {
   root.add(particles);
 
   function covered(x, y, z, amount, screen) {
+    if (kind === 'kitchen') return false;
     if (house && x < -2.04 && Math.abs(z) < 2.8 && y < 3.03) return true;
     if (awning) {
       if (z < 0) return true;
@@ -291,7 +306,7 @@ function precipitation(root, weather, kind, random, house) {
 
 // Static scenery is merged by material so a tree, for instance, costs only
 // a handful of draws, rather than one draw per leaf. Use the bundled types.
-function batch(root) {
+export function batch(root) {
   const batches = new Map();
   root.updateMatrixWorld();
   const scratch = new Vector3();
@@ -340,7 +355,10 @@ function batch(root) {
   }
 }
 
-export function makeLocation(kind, id, invalidate, weather) {
+export function makeLocation(kind, id, invalidate, weather, product) {
+  const kitchen = kind === 'kitchen';
+  const pavilion = kind === 'panorama';
+  const countryCafe = kitchen && id === 'cafe';
   const night = weather === 'night';
   const rain = weather === 'rain';
   const snow = weather === 'snow';
@@ -349,14 +367,14 @@ export function makeLocation(kind, id, invalidate, weather) {
   group.add(root);
   const windowUnit = kind === 'window';
   const awning = windowUnit || kind === 'cassette' || kind === 'open';
-  const portal = kind === 'standalone';
+  const portal = kind === 'standalone' || isGlazing(kind);
   const rooftop = id === 'loggia' || id === 'roof' || id === 'balcony';
   const site = footprint(id, portal, awning);
-  const city = ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
+  const city = !countryCafe && ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
   const courtyard = !awning && !portal;
-  const house = courtyard && (id === 'roof' || id === 'garden');
-  const integrated = kind === 'pergola';
-  const wood = ['balcony', 'roof', 'veranda', 'loggia'].includes(id);
+  const house = courtyard && !pavilion && !kitchen && (id === 'roof' || id === 'garden');
+  const integrated = kind === 'pergola' || pavilion;
+  const wood = countryCafe || ['balcony', 'roof', 'veranda', 'loggia'].includes(id);
   const floor = awning ? -1.45 : 0;
   const z0 = awning ? 1.4 : 0;
   let seed = 497;
@@ -480,8 +498,8 @@ export function makeLocation(kind, id, invalidate, weather) {
     const stamp = add(parent, new PlaneGeometry(w, d), contactMat, x, .0004, z, false);
     stamp.rotation.x = -Math.PI / 2;
   }
-  if (courtyard) {
-    const [x, z] = kind === 'pergola' ? [1.86, 1.35] : [1.95, 1.6];
+  if (courtyard && !kitchen) {
+    const [x, z] = integrated ? [1.86, 1.35] : [1.95, 1.6];
     for (const sx of [-x, x]) for (const sz of [-z, z]) contact(root, .57, .53, sx, sz);
   }
   const leaves = ['#486142', '#658052', '#94a16a'].map(color => stone(color, { side: 2 }));
@@ -849,12 +867,17 @@ export function makeLocation(kind, id, invalidate, weather) {
   if (rooftop) cityscape();
   if (id === 'pool' && courtyard || id === 'parking' && kind !== 'tent') planting();
   buildSurroundings({
-    root, id, kind, portal, awning, rooftop, house, integrated, snow, night, rain,
+    root, id: countryCafe ? 'veranda' : id, kind, portal, awning, rooftop, house, integrated, snow, night, rain,
     site, at, block, round, add, sphere, blade, stone, texture, random,
     oak, dark, trim, plaster, ivory, bronze, glass, leaves, soil, upholstery, accent,
   });
   if (id === 'pool') pool();
-  if (id === 'parking') car();
+  if (kitchen) {
+    product.dress({
+      id, weather, root, block, round, at, olive, table, bench, contact, stone,
+      oak, dark, ivory, trim, bronze, plaster, glass, accent,
+    });
+  } else if (id === 'parking') car();
   else if (id === 'cafe') {
     for (const x of [-1.19, 1.19]) table(x, z0, true);
   } else if (!windowUnit) {
@@ -868,9 +891,9 @@ export function makeLocation(kind, id, invalidate, weather) {
       table(3.74, -.66);
     }
   }
-  if (id !== 'parking') {
-    if (!house && !(id === 'pool' && !awning)) olive(windowUnit ? -1.98 : -2.42, z0 + .11, windowUnit ? .66 : .9);
-    olive(windowUnit ? 1.95 : id === 'pool' ? (awning ? 1.97 : -2.39) : 2.58, z0 - .74, windowUnit ? .54 : .73);
+  if (id !== 'parking' && !kitchen) {
+    if (!house && !(id === 'pool' && !awning)) olive(windowUnit ? -1.98 : pavilion ? -3.16 : -2.42, z0 + .11, windowUnit ? .66 : .9);
+    olive(windowUnit ? 1.95 : id === 'pool' ? (awning ? 1.97 : pavilion ? -3.05 : -2.39) : 2.58, z0 - .74, windowUnit ? .54 : .73);
   }
   // Assemble at the origin before translating, so mounted products and
   // their surroundings keep the same floor level at every orbit angle.
@@ -887,12 +910,13 @@ export function makeLocation(kind, id, invalidate, weather) {
     }
   }
   batch(root);
-  const guests = addGuests(root, kind, id, weather, z0, house);
-  const falling = rain || snow ? precipitation(root, weather, kind, random, house) : null;
+  const guests = kitchen ? product.guests(root, id, weather)
+    : addGuests(root, portal ? 'standalone' : kind, id, weather, z0, house);
+  const falling = rain || snow ? precipitation(root, weather, portal ? 'standalone' : kind, random, house) : null;
   // Keep the finish visible in the protected footprint. Match exposure to
   // the roof edge / slat tilt; a lowered side screen cuts the windy margin.
   let cover;
-  if (falling && (courtyard || portal)) {
+  if (falling && !kitchen && (courtyard || portal)) {
     const boards = texture(768, 768, (ctx, w, h) => surface(ctx, w, h, true, random), 1.6, 1.1);
     const dry = stone('#ebd8c0', { map: boards, roughness: .84, transparent: true, depthWrite: false });
     const patch = add(root, new PlaneGeometry(1, 1), dry, 0, -.0003, 0, false);
@@ -911,12 +935,12 @@ export function makeLocation(kind, id, invalidate, weather) {
       boards.repeat.set((right - left) * .45, (front - back) * .39);
     };
   }
-  const setLighting = integrated || portal ? undefined : installLightPool(root, kind, floor, night);
+  const setLighting = integrated || portal || kitchen ? undefined : installLightPool(root, kind, floor, night);
   group.position.y = floor;
   return {
     group, house, setLighting, wall: awning || portal,
     animate(time, camera, progress, screen = 0) {
-      guests(time);
+      guests(time, progress);
       ripples?.set(time * .024, .02 * Math.sin(time * 1.06));
       falling?.(time, camera, progress, screen);
       cover?.(progress, screen);

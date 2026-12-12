@@ -18,6 +18,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="enhancements.css?v=desktop-product-hero-20261210">
 <link rel="stylesheet" href="winter.css?v=mobile-alignment-20261201">
 <script defer src="winter.js?v=hat-20261201"></script>
+<link rel="stylesheet" href="awning-viewer.css?v=terrace-20261212">
+<link rel="stylesheet" href="atelier-viewer.css?v=atelier-20261212">
+<script type="module" src="glazing-viewer.js?v=atelier-20261212"></script>
 </head>
 <body class="product-page">
 <!-- Google Tag Manager (noscript) -->
@@ -42,7 +45,65 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <p class="eyebrow light">ОСТЕКЛЕНИЕ</p>
 <h1>Панорамный вид.<br>Больше возможностей.</h1>
 <p>Раздвижное и гильотинное остекление для террас, ресторанов и коммерческих площадок.</p>
+<a class="awning-viewer-jump" href="#glazing-3d" data-awning-label="jump">Посмотреть в 3D</a>
 </div>
+</section>
+<section class="section-pad awning-viewer glazing-viewer" id="glazing-3d" aria-labelledby="glazing-viewer-heading">
+  <div class="awning-viewer-heading">
+    <p class="eyebrow" data-awning-label="eyebrow">Конструкция в деталях</p>
+    <h2 id="glazing-viewer-heading" data-awning-label="heading">Остекление в 3D</h2>
+  </div>
+  <div class="awning-viewer-grid">
+    <div class="awning-stage">
+      <canvas tabindex="0" aria-label="Интерактивная модель остекления" hidden></canvas>
+      <p class="awning-viewer-fallback" data-awning-label="fallback" hidden>3D недоступно в этом браузере. Фото и видео есть ниже.</p>
+      <noscript><p class="awning-viewer-fallback">Для просмотра модели включите JavaScript.</p></noscript>
+      <p class="awning-viewer-hint" data-awning-label="controls" hidden>Перетащите, чтобы повернуть</p>
+      <div class="awning-view-actions" hidden>
+        <button type="button" data-view-action="zoomOut" aria-label="Отдалить">−</button>
+        <button type="button" data-view-action="zoomIn" aria-label="Приблизить">+</button>
+        <button type="button" data-view-action="reset" aria-label="Вернуть исходный ракурс">↺</button>
+      </div>
+    </div>
+    <div class="awning-description">
+      <div class="awning-model-tabs" role="tablist" aria-label="Вид остекления">
+        <button type="button" class="awning-model-tab" id="glazing-sliding-tab" role="tab" aria-selected="true" aria-controls="glazing-model-description">Раздвижное</button>
+        <button type="button" class="awning-model-tab" id="glazing-folding-tab" role="tab" aria-selected="false" aria-controls="glazing-model-description" tabindex="-1">Гармошка</button>
+        <button type="button" class="awning-model-tab" id="glazing-guillotine-tab" role="tab" aria-selected="false" aria-controls="glazing-model-description" tabindex="-1">Гильотина</button>
+        <button type="button" class="awning-model-tab" id="glazing-panorama-tab" role="tab" aria-selected="false" aria-controls="glazing-model-description" tabindex="-1">В перголе</button>
+      </div>
+      <div class="awning-model-panel" id="glazing-model-description" role="tabpanel" aria-labelledby="glazing-sliding-tab">
+        <div class="glazing-options">
+          <div>
+            <button type="button" data-glazing="framed" value="false" aria-pressed="true" data-awning-label="framelessName">Безрамное</button>
+            <button type="button" data-glazing="framed" value="true" aria-pressed="false" data-awning-label="framedName">Рамное</button>
+          </div>
+          <div>
+            <button type="button" data-glazing="split" value="false" aria-pressed="true" data-awning-label="oneWay">В одну сторону</button>
+            <button type="button" data-glazing="split" value="true" aria-pressed="false" data-awning-label="twoWays">В обе стороны</button>
+          </div>
+        </div>
+        <div class="awning-model-text" aria-live="polite">
+          <h3>Безрамное остекление</h3>
+          <p class="awning-model-copy">Створки поочерёдно сдвигаются к одной стойке, освобождая проход с другой стороны.</p>
+          <ul class="awning-model-spec">
+            <li class="awning-model-use">Без вертикальных рам между стёклами</li>
+            <li class="awning-model-detail">Параллельные направляющие</li>
+            <li><strong class="awning-model-price">150 000 ₸/м²</strong></li>
+          </ul>
+        </div>
+        <details class="awning-finishes glazing-profile" hidden>
+          <summary>
+            <span class="awning-finish-sample" aria-hidden="true"></span>
+            <span><span class="awning-finish-label"></span><strong class="awning-finish-current"></strong></span>
+          </summary>
+          <div class="awning-finish-choices"></div>
+        </details>
+        <p class="awning-ral-note" data-awning-label="ral">На заказ — покраска профиля в любой цвет по палитре RAL.</p>
+        <button type="button" class="awning-motion-button" hidden>Открыть</button>
+      </div>
+    </div>
+  </div>
 </section>
 <section class="section-pad detail-grid reveal">
 <div>
