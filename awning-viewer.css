@@ -336,3 +336,271 @@
   font-size:clamp(1rem,1.18vw,1.12rem);
   line-height:1.75;
 }
+
+.awning-stage .viewer-dissolve{
+  pointer-events:none;
+  background:radial-gradient(ellipse at 48% 38%,#fcfbf6 7%,#e5dfd2 100%);
+}
+.awning-stage.is-installed .awning-viewer-hint{
+  background:#fcfaf5eb;
+  padding:.42rem .76rem;
+  border-radius:999px;
+  color:var(--viewer-ink);
+}
+.viewer-locations{
+  position:absolute;
+  top:1rem;
+  left:1rem;
+  display:flex;
+  align-items:center;
+  border-radius:999px;
+  border:1px solid #39342426;
+  background:#fcfaf5f2;
+  box-shadow:0 2px 12px #33280c0d;
+}
+.viewer-locations label{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:.56rem;
+  font-size:.76rem;
+  color:var(--viewer-muted);
+}
+.viewer-locations select{
+  border:0;
+  border-radius:.5rem;
+  background:transparent;
+  color:var(--viewer-ink);
+  font:inherit;
+  font-weight:650;
+  cursor:pointer;
+  min-height:42px;
+  appearance:none;
+  padding:0 1.15rem 0 .1rem;
+  max-width:10.5rem;
+}
+.viewer-locations select:focus-visible{outline:2px solid var(--viewer-accent)}
+.viewer-locations button{
+  width:42px;
+  height:42px;
+  border:0;
+  background:none;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+}
+.viewer-locations button:hover{background:#b8a78230}
+.viewer-locations button::after,.viewer-locations label::after{
+  content:"";
+  border:solid currentColor;
+  border-width:0 1.6px 1.6px 0;
+  width:.42rem;
+  height:.42rem;
+  transform:rotate(-45deg);
+}
+.viewer-locations label::after{
+  position:absolute;
+  right:.35rem;
+  top:calc(50% - .28rem);
+  pointer-events:none;
+  transform:rotate(45deg);
+}
+.viewer-locations button:first-child::after{transform:rotate(135deg)}
+@media(max-width:900px){
+  .viewer-locations{top:.65rem;left:50%;transform:translateX(-50%)}
+  .viewer-locations label{font-size:.74rem;white-space:nowrap}
+}
+@media(max-width:360px){
+  .viewer-locations label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+
+.viewer-locations .viewer-conditions{
+  border-left:1px solid var(--viewer-line);
+  padding:0 .95rem;
+}
+.viewer-locations .viewer-conditions::after{right:1.1rem}
+@media(max-width:1150px){
+  .viewer-locations.has-weather label span{
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+}
+@media(max-width:480px){
+  .viewer-locations.has-weather{max-width:calc(100% - 1rem)}
+  .viewer-locations.has-weather button{width:36px;flex:none}
+  .viewer-locations.has-weather label{min-width:0}
+  .viewer-locations.has-weather select{min-width:0;padding-right:1.28rem}
+  .awning-stage.is-installed + .awning-description .awning-finish-choices{
+    max-height:clamp(5.5rem,calc(100svh - 590px),12rem);
+    overscroll-behavior:contain;
+  }
+  .viewer-locations.has-weather .viewer-conditions{padding:0 .6rem}
+  .viewer-locations.has-weather .viewer-conditions::after{right:.72rem}
+}
+@media(max-width:360px){
+  .viewer-locations.has-weather label{font-size:.67rem}
+  .viewer-locations.has-weather button{width:31px}
+}
+
+.awning-viewer .awning-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: auto;
+}
+
+.awning-viewer .awning-model-actions button {
+  min-height: 44px;
+}
+
+.awning-viewer :is(.viewer-light,.viewer-zip) {
+  border: 1px solid var(--viewer-line);
+  border-radius: 999px;
+  padding: .6rem .85rem;
+  background: #f9f7f1;
+  color: var(--viewer-ink);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.awning-viewer :is(.viewer-light,.viewer-zip):hover,
+.awning-viewer :is(.viewer-light,.viewer-zip)[aria-pressed="true"] {
+  border-color: #a87930;
+  background-color: #f3e4c5;
+}
+
+@media (max-width: 900px) {
+  .awning-viewer .awning-view-actions {
+    left: .65rem;
+    right: .65rem;
+    bottom: .65rem;
+    align-items: center;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: .3rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions button {
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: .4rem .5rem;
+    font-size: .75rem;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .awning-viewer .awning-view-actions {
+    left: .5rem;
+    right: .5rem;
+    gap: .25rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions button {
+    padding-inline: .2rem;
+    font-size: .7rem;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 360px) {
+  .awning-viewer .awning-view-actions {
+    left: .375rem;
+    right: .375rem;
+    gap: .2rem;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Centre the actual control content, independent of font metrics and language. */
+.awning-viewer button,
+.awning-viewer .awning-view-actions button[data-view-action]{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  line-height:1.18;
+  box-sizing:border-box;
+}
+.awning-viewer :is(button,.awning-model-actions,.awning-view-actions)[hidden]{display:none}
+.awning-viewer button svg{display:block;flex:none;pointer-events:none}
+.awning-viewer .viewer-locations button{padding:0}
+.viewer-locations button:first-child::after{transform:translateX(14%) rotate(135deg)}
+.viewer-locations button:nth-of-type(2)::after{transform:translateX(-14%) rotate(-45deg)}
+.viewer-locations select{text-align:center;text-align-last:center}
+.awning-model-actions .viewer-light svg{display:none}
+.awning-viewer .viewer-zip{gap:.36rem}
+/* The two intentional lines set the intrinsic width of the ZIP caption.
+   Keep the icon next to those letters, not the far end of a full-width line. */
+.awning-viewer .viewer-zip span,
+.awning-viewer .awning-motion-button{white-space:pre-line}
+.awning-viewer .viewer-zip svg{margin-inline-end:-1px}
+.awning-viewer .viewer-light span,
+.awning-viewer .viewer-zip span{line-height:1.18}
+.awning-viewer .viewer-light span,
+.awning-stage .viewer-zip span{text-box:trim-both cap alphabetic}
+@supports not (text-box:trim-both cap alphabetic){
+  .awning-viewer .viewer-light span,
+  .awning-stage .viewer-zip span{position:relative;top:.07em}
+}
+.awning-viewer .awning-model-actions > button{margin:0}
+@media(min-width:901px){
+  .awning-description .awning-model-actions{
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .awning-description .awning-model-actions > button{
+    padding-inline:.6rem;
+    text-wrap:balance;
+  }
+  .awning-description .viewer-zip{grid-column:1/-1}
+}
+@media(max-width:480px){
+  .awning-viewer .awning-view-actions .awning-model-actions.has-zip{
+    grid-template-columns:minmax(0,1fr) 40px minmax(52px,.74fr);
+  }
+  .awning-model-actions.has-zip .viewer-light span{display:none}
+  .awning-model-actions.has-zip .viewer-light svg{display:block}
+  .awning-viewer .viewer-zip{gap:.16rem}
+}
+@media(max-width:360px){
+  .awning-viewer .awning-view-actions .awning-model-actions.has-zip{
+    grid-template-columns:minmax(0,1fr) 34px 45px;
+  }
+  .awning-viewer .awning-view-actions .awning-model-actions button{
+    font-size:.65rem;
+    padding-inline:.11rem;
+  }
+  .awning-viewer .awning-view-actions .awning-model-actions .viewer-zip{gap:0}
+  .awning-viewer .awning-view-actions .awning-model-actions .viewer-light{padding-inline:0}
+}

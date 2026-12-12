@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, PlaneGeometry, RepeatWrapping, RoundedBoxGeometry,
   Shape, SphereGeometry, SRGBColorSpace, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
+import { makeLightSpill } from './viewer-lights.js?v=terrace-20261212';
 import { stripedFabrics } from './awning-fabrics.js';
 
 const up = new Vector3(0, 1, 0);
@@ -26,7 +27,7 @@ function profile(parent, width, height, depth, radius, material, ...position) {
 }
 
 function roller(parent, width, radius, material, ...position) {
-  const object = mesh(parent, new CylinderGeometry(radius, radius, width, 36), material, ...position);
+  const object = mesh(parent, new CylinderGeometry(radius, radius, width, 64), material, ...position);
   object.rotation.z = Math.PI / 2;
   return object;
 }
@@ -43,6 +44,14 @@ function cassettePart(parent, width, material, front, x, y, z, scale = 1) {
     outline.lineTo(backCenter, -radius);
     outline.absarc(backCenter, 0, radius, -Math.PI / 2, Math.PI / 2, true);
     outline.lineTo(0, radius);
+    // Hollow body: leave the returned arms a real pocket behind the seam.
+    if (scale === 1) {
+      const inner = radius - .006;
+      outline.lineTo(0, inner);
+      outline.lineTo(backCenter, inner);
+      outline.absarc(backCenter, 0, inner, Math.PI / 2, -Math.PI / 2, false);
+      outline.lineTo(0, -inner);
+    }
   }
   outline.closePath();
   const geometry = new ExtrudeGeometry(outline, { depth: width, bevelEnabled: false, curveSegments: 24 });
@@ -61,7 +70,7 @@ function fabricMaterial(initialBands, width, depth) {
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
   function setBands(bands, { repeatCm, repeatDepthCm, paintMotif } = {}) {
     map.repeat.set(repeatCm ? width * 100 / repeatCm : 1, repeatDepthCm ? depth * 100 / repeatDepthCm : 1);
     const repeat = repeatCm || bands.length === 1 ? 1 : bands.length === 2 ? 10 : 5;
@@ -88,35 +97,61 @@ function fabricMaterial(initialBands, width, depth) {
     }
     map.needsUpdate = true;
   }
+  // Keep yarn relief independent of the printed pattern.
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 16;
+  const yarn = tile.getContext('2d');
+  yarn.fillStyle = '#777';
+  yarn.fillRect(0, 0, 16, 16);
+  for (let i = 0; i < 16; i += 4) {
+    yarn.fillStyle = '#aaa';
+    yarn.fillRect(i, 0, 2, 16);
+    yarn.fillStyle = '#555';
+    yarn.fillRect(0, i, 16, 1);
+  }
+  const relief = new CanvasTexture(tile);
+  relief.wrapS = relief.wrapT = RepeatWrapping;
+  relief.repeat.set(width * 17, depth * 17);
   setBands(initialBands);
-  return { map, setBands, material: new MeshStandardMaterial({ map, roughness: 0.92, side: 2 }) };
+  return { map, setBands, material: new MeshStandardMaterial({ map, bumpMap: relief, bumpScale: .001, roughness: 0.88, side: 2 }) };
 }
 
-function sheet(parent, width, material, bottom = false) {
-  const geometry = new PlaneGeometry(width, 1, 42, 5);
+function sheet(parent, width, material, reach, bottom = false) {
+  const columns = bottom ? 120 : 4;
+  const rows = bottom ? 2 : 24;
+  const geometry = new PlaneGeometry(width, 1, columns, rows);
   const panel = mesh(parent, geometry, material);
   const vertices = geometry.attributes.position;
   panel.frustumCulled = false;
   return (rearY, rearZ, frontY, frontZ) => {
+    const span = Math.hypot(frontY - rearY, frontZ - rearZ);
+    panel.visible = span > .0001;
+    if (!panel.visible) return;
     for (let index = 0; index < vertices.count; index += 1) {
       const x = vertices.getX(index);
-      const fraction = 1 - (Math.floor(index / 43) / 5);
+      const fraction = 1 - Math.floor(index / (columns + 1)) / rows;
+      // Anchor the print to the nose, feeding material off the rear axle.
+      geometry.attributes.uv.setY(index, (1 - fraction) * span / reach);
       const sag = bottom ? Math.cos(x / width * Math.PI * 20) * fraction * 0.024
-        : Math.sin(fraction * Math.PI) * 0.036 * Math.min(1, frontZ - rearZ);
+        : Math.sin(fraction * Math.PI) ** 2 * .017 * Math.min(1, frontZ - rearZ);
       vertices.setXYZ(index, x, rearY + (frontY - rearY) * fraction - sag, rearZ + (frontZ - rearZ) * fraction);
     }
-    vertices.needsUpdate = true;
+    geometry.attributes.uv.needsUpdate = vertices.needsUpdate = true;
     geometry.computeVertexNormals();
   };
 }
 
 function link(parent, material, width, thickness) {
-  const bar = profile(parent, width, 1, thickness, thickness * 0.4, material);
-  return (a, b) => {
+  const bar = profile(parent, width, 1, thickness, .003, material);
+  return (a, b, offset = 0) => {
     direction.subVectors(b, a);
     bar.position.copy(a).addScaledVector(direction, 0.5);
+    bar.position.y += offset;
     bar.scale.y = direction.length();
-    bar.quaternion.setFromUnitVectors(up, direction.normalize());
+    // Y follows the linkage; local Z stays on the underside throughout
+    // the fold, so the two arms can nest on separate levels at the elbow.
+    const { x, y, z } = direction;
+    bar.rotation.set(Math.atan2(Math.hypot(x, z), y), Math.atan2(x, z), 0, 'YXZ');
   };
 }
 
@@ -148,54 +183,39 @@ function crank(parent, x, y, z, finish, steel, dark) {
 function foldingArms(parent, width, finish, detail, steel, reach, light) {
   const arms = new Group();
   parent.add(arms);
-  const elbowGeometry = new SphereGeometry(0.055, 14, 8);
-  const hingeGeometry = new SphereGeometry(0.061, 14, 8);
+  const hingeGeometry = new CylinderGeometry(.037, .037, .055, 28);
+  const armLength = reach * .56;
   const sides = [-1, 1].map(sign => {
-    const base = new Vector3(sign * (width / 2 - 0.28), 1.22, 0.027);
+    const base = new Vector3(sign * (width / 2 - .28), light ? 1.325 : 1.178, light ? -.119 : -.014);
     const knee = new Vector3();
-    const joint = mesh(arms, elbowGeometry, detail);
-    const foot = mesh(arms, hingeGeometry, finish, ...base.toArray());
-    foot.scale.set(1.2, 0.73, 1);
-    fastener(arms, steel, base.x, base.y, base.z - 0.06);
+    const joint = mesh(arms, hingeGeometry, detail);
+    const pivot = mesh(arms, hingeGeometry, finish, ...base.toArray());
+    const bolt = new CylinderGeometry(.018, .018, .005, 12);
+    for (const part of [pivot, joint]) mesh(part, bolt, steel, 0, -.029, 0);
     const tip = mesh(arms, hingeGeometry, detail);
-    tip.scale.setScalar(0.72);
-    const first = link(arms, finish, 0.071, 0.055);
-    const second = link(arms, finish, 0.061, 0.047);
-    const firstLight = light && link(arms, light, 0.016, 0.011);
-    const secondLight = light && link(arms, light, 0.015, 0.011);
-    const lowerBase = base.clone().add(new Vector3(0, -0.032, 0));
-    const lowerKnee = new Vector3();
-    const lowerEnd = new Vector3();
+    tip.scale.setScalar(.78);
+    const first = link(arms, finish, .052, .022);
+    const second = link(arms, finish, .047, .022);
+    // Offset the wrist just enough for its bearing to meet the front profile.
+    if (!light) profile(tip, .067, .094, .046, .009, finish, 0, .055, .025);
+    const firstLight = light && link(arms, light, .016, .004);
+    const secondLight = light && link(arms, light, .015, .004);
     return (y, z) => {
-      const slider = 0.13 * Math.min(1, z);
-      end.set(base.x - sign * slider, y, z);
-      const dx = end.x - base.x;
-      const dz = end.z - base.z;
-      const horizontal = Math.max(0.01, Math.hypot(dx, dz));
-      const distance = base.distanceTo(end);
-      const armLength = reach * 0.592;
-      const bend = Math.sqrt(Math.max(0, armLength ** 2 - (distance / 2) ** 2));
-      knee.copy(base).lerp(end, 0.5);
-      knee.x -= sign * dz / horizontal * bend;
-      knee.z += sign * dx / horizontal * bend;
+      end.set(base.x, y, z - (light ? .027 : .02));
+      // The pivots share x; a perpendicular inboard fold keeps both
+      // links rigid and parallel to the pitch, even as the nose docks.
+      const bend = Math.sqrt(Math.max(0, armLength ** 2 - base.distanceToSquared(end) / 4));
+      knee.copy(base).lerp(end, .5);
+      knee.x -= sign * bend;
       joint.position.copy(knee);
       tip.position.copy(end);
-      first(base, knee);
-      second(knee, end);
-      if (firstLight) {
-        lowerKnee.copy(knee);
-        lowerKnee.y -= 0.032;
-        lowerEnd.copy(end);
-        lowerEnd.y -= 0.028;
-        firstLight(lowerBase, lowerKnee);
-        secondLight(lowerKnee, lowerEnd);
-      }
+      first(base, knee, .015);
+      second(knee, end, -.015);
+      firstLight?.(base, knee, .002);
+      secondLight?.(knee, end, -.028);
     };
   });
-  return (y, z, visible) => {
-    arms.visible = visible;
-    if (visible) sides.forEach(update => update(y, z));
-  };
+  return (y, z) => sides.forEach(update => update(y, z));
 }
 
 function dropdownArms(parent, width, finish, steel, reach) {
@@ -225,7 +245,8 @@ export function makeAwning(kind) {
   const trim = metal(cassette ? 0x393d44 : 0xa8a9a6);
   const cavity = metal(0x222525, 0.62);
   const steel = metal(0xabb0ad, 0.29);
-  const light = cassette ? new MeshBasicMaterial({ color: 0xffd5a2 }) : null;
+  const diffuser = new MeshBasicMaterial({ color: 0x979797 });
+  const light = cassette ? diffuser : null;
   const chosen = stripedFabrics.find(([code]) => code === (windowAwning ? '2165' : '1476'));
   const fabric = fabricMaterial(cassette ? [['#46484b', 1]] : chosen[2], width, reach);
   const y = 1.35;
@@ -234,14 +255,15 @@ export function makeAwning(kind) {
   for (const sign of [-1, 1]) {
     const x = sign * width * 0.365;
     profile(group, 0.145, 0.26, 0.085, 0.014, trim, x, y - 0.032, -0.19);
-    profile(group, 0.11, 0.095, 0.17, 0.017, finish, x, y - 0.066, -0.13);
+    profile(group, .11, .09, cassette ? .05 : .13, .009, finish, x, y - .066, cassette ? -.151 : -.145);
     for (const offset of [-0.107, 0.061]) fastener(group, steel, x, y + offset, -0.143);
   }
 
   let roll;
   if (cassette) {
     cassettePart(group, width, finish, false, 0, y, cassetteSeam);
-    profile(group, width - 0.075, 0.027, 0.006, 0.003, cavity, 0, y + 0.026, cassetteSeam + 0.003);
+    profile(group, width - .075, .01, .012, .003, cavity, 0, y + .05, cassetteSeam - .006);
+    profile(group, width - .055, .007, .012, .002, trim, 0, y - .068, cassetteSeam - .006);
     profile(group, width - 0.16, 0.005, 0.012, 0.002, light, 0, y - 0.079, cassetteSeam - 0.042);
     for (const sign of [-1, 1]) {
       const x = sign * (width / 2 + 0.012);
@@ -261,10 +283,22 @@ export function makeAwning(kind) {
       roller(group, 0.08, 0.048, steel, x - sign * 0.07, y, -0.066);
       fastener(group, trim, x, y - 0.067, -0.001);
     }
-    if (!windowAwning) profile(group, width, 0.072, 0.075, 0.009, finish, 0, y - 0.15, -0.09);
-    if (windowAwning) crank(group, width / 2 - 0.065, y, -0.025, finish, steel, cavity);
+    if (!windowAwning) {
+      profile(group, width, .072, .075, .009, finish, 0, y - .15, -.09);
+      for (const sign of [-1, 1]) profile(group, .104, .064, .06, .009, trim, sign * (width / 2 - .28), 1.18, -.046);
+    }
+    if (windowAwning) crank(group, width / 2 - 0.035, y, -0.025, finish, steel, cavity);
   }
 
+  const spill = makeLightSpill(width, reach, -1.439);
+  spill.position.z = reach * .44;
+  spill.visible = false;
+  group.add(spill);
+  if (!cassette) {
+    const line = windowAwning ? 1.22 : 1.159;
+    profile(group, width - .71, .016, .04, .004, trim, 0, line, -.11);
+    profile(group, width - .79, .008, .035, .003, diffuser, 0, line - .009, -.107);
+  }
   const front = new Group();
   group.add(front);
   if (cassette) {
@@ -279,8 +313,8 @@ export function makeAwning(kind) {
     roller(front, width, radius, finish);
     profile(front, width - 0.08, 0.008, 0.011, 0.003, trim, 0, -0.014, radius - 0.002);
   }
-  const cloth = sheet(group, width - 0.11, fabric.material);
-  const valance = !cassette && !windowAwning ? sheet(group, width - 0.11, fabric.material, true) : null;
+  const cloth = sheet(group, width - 0.11, fabric.material, reach);
+  const valance = !cassette && !windowAwning ? sheet(group, width - 0.11, fabric.material, reach, true) : null;
   const updateArms = windowAwning ? dropdownArms(group, width, finish, steel, reach)
     : foldingArms(group, width, finish, trim, steel, reach, light);
 
@@ -296,17 +330,35 @@ export function makeAwning(kind) {
       frontY = (cassette ? y : 1.30) - amount * (cassette ? 0.61 : 0.54);
     }
     front.position.set(0, frontY, z);
-    cloth(y + 0.042, cassette ? cassetteSeam : -0.027, frontY + 0.036, z);
-    updateArms(windowAwning ? frontY : frontY - 0.085, z, !cassette || amount > 0.027);
-    valance?.(frontY - 0.028, z + 0.035, frontY - 0.24, z + 0.045);
-    if (roll) {
-      const radiusScale = 1.12 - 0.36 * amount;
-      roll.scale.set(radiusScale, 1, radiusScale);
+    if (cassette) {
+      cloth(y + .036, cassetteSeam, frontY + .036, z);
+      updateArms(frontY - .025, z);
+    } else {
+      const r = .085 * (1.12 - .36 * amount);
+      const nose = windowAwning ? .048 : .029;
+      const dy = frontY - y;
+      const dz = z - roll.position.z;
+      // External tangent between both rollers: no cloth through a cylinder.
+      const theta = Math.atan2(dy, dz) + Math.acos((r - nose) / Math.hypot(dy, dz));
+      const ny = Math.sin(theta);
+      const nz = Math.cos(theta);
+      cloth(y + ny * r, roll.position.z + nz * r, frontY + ny * nose, z + nz * nose);
+      updateArms(windowAwning ? frontY : frontY - .086, z);
+      valance?.(frontY - .016, z + .024, frontY - .24, z + .032);
+      roll.scale.set(r / .085, 1, r / .085);
+      roll.rotation.set(-Math.hypot(dz, dy) / ((.0952 + r) / 2), 0, Math.PI / 2);
     }
   }
   function setFinish([base, edge]) {
     finish.color.set(base);
     trim.color.set(edge);
   }
-  return { group, update, setFinish, setFabric: fabric.setBands };
+  return {
+    group, update, setFinish, setFabric: fabric.setBands,
+    setLighting(on, night) {
+      spill.visible = on;
+      spill.material.opacity = night ? 1 : .74;
+      diffuser.color.set(on ? '#ffdcaa' : '#979797');
+    },
+  };
 }

@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=mobile-finishes-20261210';
-import { makeAwning } from './awning-models.js?v=opera-20261210';
+import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
+import { makeAwning } from './awning-models.js?v=terrace-20261212';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
 
@@ -56,8 +56,8 @@ const models = [
 const labels = {
   heading: ['Маркизы в 3D', '3D форматындағы маркизалар', 'Awnings in 3D'],
   modelList: ['Тип маркизы', 'Маркиза түрі', 'Awning type'],
-  open: ['Раскрыть маркизу', 'Маркизаны ашу', 'Extend awning'],
-  close: ['Сложить маркизу', 'Маркизаны жинау', 'Retract awning'],
+  open: ['Раскрыть\nмаркизу', 'Маркизаны ашу', 'Extend awning'],
+  close: ['Сложить\nмаркизу', 'Маркизаны жинау', 'Retract awning'],
   fabricFinish: ['Ткань', 'Мата', 'Fabric'],
   windLoad: ['Ветровая нагрузка до 25 м/с', 'Жел жүктемесі 25 м/с дейін', 'Wind load up to 25 m/s'],
   productionTime: ['Срок изготовления от 10 до 30 рабочих дней', 'Дайындау мерзімі 10–30 жұмыс күні', 'Production time of 10–30 working days'],
@@ -76,7 +76,7 @@ if (section) initViewer(section, {
   makeModel: makeAwning,
   view: kind => kind === 'window'
     ? { center: [0, 0.02, 0.60], offset: [4.15, 1.05, 5.45] }
-    : { center: [0, 0.59, 1.33], offset: [5.15, -3.4, 5.5] },
+    : { center: [0, 0.59, 1.33], offset: [4.35, 2.38, 6.5] },
   finishes: [
     {
       selector: '.awning-profile-finish',

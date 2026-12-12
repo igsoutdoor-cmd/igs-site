@@ -102,29 +102,34 @@ export function makeZip(kind) {
 
   const weave = makeWeave();
   const screen = new Group();
-  const fabricGeometry = new PlaneGeometry(opening + 0.003, 1);
-  const exterior = new MeshStandardMaterial({ map: weave, roughness: 0.97 });
+  const fabricGeometry = new PlaneGeometry(opening - .002, 1);
+  const exterior = new MeshStandardMaterial({
+    map: weave, bumpMap: weave, bumpScale: .00045, roughness: .94,
+    transparent: true, opacity: .97, depthWrite: false,
+  });
   const interior = new MeshStandardMaterial({
     map: weave, roughness: 0.97, transparent: true, opacity: 0.73, depthWrite: false,
   });
   const insideFace = new Mesh(fabricGeometry, interior);
   insideFace.rotation.y = Math.PI;
+  // Opposite front faces, not two double-sided transparent sheets.
   screen.add(new Mesh(fabricGeometry, exterior), insideFace);
   group.add(screen);
   const rail = new Group();
-  addProfile(rail, finish, [opening + 0.013, railHeight, railDepth], [0, 0, 0]);
-  addProfile(rail, trim, [opening, 0.008, 0.004], [0, -0.016, railDepth / 2]);
-  addProfile(rail, gasket, [opening, 0.008, 0.022], [0, -railHeight / 2, 0]);
+  addProfile(rail, finish, [opening - .003, railHeight, railDepth], [0, 0, 0]);
+  addProfile(rail, trim, [opening - .004, 0.008, 0.004], [0, -0.016, railDepth / 2]);
+  addProfile(rail, gasket, [opening - .004, 0.008, 0.022], [0, -railHeight / 2 - .004, 0]);
   group.add(rail);
 
   function update(progress) {
     const railY = top - railHeight / 2 - 0.012 - (top - railHeight - 0.027) * progress;
-    const drop = top - railY;
+    // Terminate at the receiving slot, not through the middle of the rail.
+    const drop = top - (railY + railHeight / 2);
     rail.position.set(0, railY, front);
     screen.position.set(0, top - drop / 2, front);
     screen.scale.y = drop;
+    // UV zero stays anchored to the bottom rail as fabric unrolls.
     weave.repeat.set(190, drop * 54);
-    weave.offset.y = -weave.repeat.y;
   }
 
   return {

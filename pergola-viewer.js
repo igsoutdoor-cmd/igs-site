@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=mobile-controls-20261211';
-import { makePergola, paintPergolaFabric } from './pergola-models.js?v=20261211';
+import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
+import { makePergola, paintPergolaFabric } from './pergola-models.js?v=terrace-20261212';
 
 const models = [
   {
@@ -58,8 +58,8 @@ if (section) initViewer(section, {
     modelList: ['Тип перголы', 'Пергола түрі', 'Pergola type'],
     open: ['Открыть крышу', 'Шатырды ашу', 'Open roof'],
     close: ['Закрыть крышу', 'Шатырды жабу', 'Close roof'],
-    lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
-    lightOff: ['Выключить свет', 'Жарықты өшіру', 'Turn lights off'],
+    zipDown: ['Опция: опустить\nбоковую ZIP-штору', 'Қосымша: бүйірлік\nZIP пердені түсіру', 'Optional: lower\nthe side ZIP screen'],
+    zipUp: ['Опция: поднять\nбоковую ZIP-штору', 'Қосымша: бүйірлік\nZIP пердені көтеру', 'Optional: raise\nthe side ZIP screen'],
     fallback: [
       '3D недоступно в этом браузере. Фото и видео обеих пергол есть ниже.',
       'Бұл браузерде 3D қолжетімсіз. Екі перголаның фотосы мен бейнесі төменде.',
@@ -67,7 +67,7 @@ if (section) initViewer(section, {
     ],
   },
   makeModel: makePergola,
-  view: () => ({ center: [0, 1.26, 0], offset: [4.65, .16, 6.55], minAspect: 1.40 }),
+  view: () => ({ center: [0, 1.26, 0], offset: [4.65, 2.62, 6.8], minAspect: 1.27 }),
   shadow: { width: 6.7, depth: 6.05, y: -.07, z: .02 },
   initialProgress: 0,
   initialTarget: 0,

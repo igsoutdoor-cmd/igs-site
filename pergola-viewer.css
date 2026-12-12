@@ -27,33 +27,6 @@
   min-height: 44px;
 }
 
-.pergola-viewer .awning-model-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .55rem;
-  margin-top: auto;
-}
-
-.pergola-viewer .awning-model-actions button {
-  min-height: 44px;
-}
-
-.pergola-viewer .pergola-light {
-  border: 1px solid var(--viewer-line);
-  border-radius: 999px;
-  padding: .6rem .85rem;
-  background: #f9f7f1;
-  color: var(--viewer-ink);
-  font-size: .86rem;
-  font-weight: 650;
-}
-
-.pergola-viewer .pergola-light:hover,
-.pergola-viewer .pergola-light[aria-pressed="true"] {
-  border-color: #a87930;
-  background-color: #f3e4c5;
-}
-
 .pergola-viewer .awning-viewer-fallback {
   background: #f1eee7;
 }
@@ -61,72 +34,5 @@
 @media (max-width: 900px) {
   .pergola-viewer .awning-stage {
     height: clamp(365px, 68vw, 585px);
-  }
-
-  .pergola-viewer .awning-view-actions {
-    left: .65rem;
-    right: .65rem;
-    bottom: .65rem;
-    align-items: center;
-  }
-
-  .pergola-viewer .awning-view-actions .awning-model-actions {
-    flex: 1;
-    min-width: 0;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: .3rem;
-  }
-
-  .pergola-viewer .awning-view-actions .awning-model-actions button {
-    min-width: 0;
-    min-height: 44px;
-    margin: 0;
-    padding: .4rem .5rem;
-    font-size: .75rem;
-    line-height: 1.15;
-    text-wrap: balance;
-  }
-
-  .pergola-viewer .awning-view-actions [data-view-action] {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-@media (max-width: 480px) {
-  .pergola-viewer .awning-view-actions {
-    left: .5rem;
-    right: .5rem;
-    gap: .25rem;
-  }
-
-  .pergola-viewer .awning-view-actions .awning-model-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .25rem;
-  }
-
-  .pergola-viewer .awning-view-actions .awning-model-actions button {
-    padding-inline: .2rem;
-    font-size: .7rem;
-  }
-
-  .pergola-viewer .awning-view-actions [data-view-action] {
-    width: 36px;
-    height: 36px;
-  }
-}
-
-@media (max-width: 360px) {
-  .pergola-viewer .awning-view-actions {
-    left: .375rem;
-    right: .375rem;
-    gap: .2rem;
-  }
-
-  .pergola-viewer .awning-view-actions [data-view-action] {
-    width: 34px;
-    height: 34px;
   }
 }
