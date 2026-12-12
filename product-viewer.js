@@ -4,6 +4,8 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
+import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=locations-20261212';
+
 export const viewerLabels = {
   jump: ['Посмотреть в 3D', '3D форматында көру', 'View in 3D'],
   eyebrow: ['Конструкция в деталях', 'Құрылымның бөлшектері', 'Construction details'],
@@ -15,6 +17,29 @@ export const viewerLabels = {
   frameFinish: ['Цвет профиля', 'Профиль түсі', 'Frame colour'],
   ral: ['На заказ — покраска профиля в любой цвет по палитре RAL.', 'Тапсырыс бойынша профильді RAL палитрасындағы кез келген түске бояймыз.', 'Custom frame colours are available in any RAL shade.'],
 };
+
+// A small neutral studio environment provides soft specular reflections on
+// metal and glass in every location, without downloading an external HDRI.
+function reflectionMap() {
+  const strip = document.createElement('canvas');
+  strip.width = 512;
+  strip.height = 256;
+  const ctx = strip.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+  const stops = [[0, '#a5c7e1'], [.42, '#edf5f9'], [.5, '#fffbeb'],
+    [.53, '#6b7876'], [.67, '#ad9c87'], [1, '#504b44']];
+  for (const [stop, color] of stops) gradient.addColorStop(stop, color);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = i % 3 ? '#29313977' : '#fffceec0';
+    ctx.fillRect(i * 49, 88 + (i % 4) * 8, 23 + (i % 2) * 11, 49);
+  }
+  const texture = new CanvasTexture(strip);
+  texture.colorSpace = SRGBColorSpace;
+  texture.mapping = 303; // EquirectangularReflectionMapping in the bundled Three build.
+  return texture;
+}
 
 function makeShadow({ width = 7.5, depth = 4.8, y = -1.44, z = 1 } = {}) {
   const canvas = document.createElement('canvas');
@@ -92,6 +117,22 @@ export function initViewer(section, {
   let frame;
   let controls;
   let fittedScale = 1;
+  let scenery;
+  let locationId;
+  let weatherId;
+  let sceneTime = 0;
+  let lastTick = 0;
+  let shadowTime = 0;
+  let wakeup;
+  let inView = false;
+  let picker;
+  let dissolve;
+  let pixelRatio = 1;
+  let motionRatio = 1;
+  let previousFrame = 0;
+  let slowFrames = 0;
+  const studioShadow = makeShadow(shadow);
+  const productView = () => (scenery ? installedView : view)(models[index].kind);
 
   document.querySelectorAll('[data-awning-label]').forEach(element => {
     element.textContent = t(labels[element.dataset.awningLabel]);
@@ -105,12 +146,21 @@ export function initViewer(section, {
   section.querySelector('.awning-model-tabs').setAttribute('aria-label', t(labels.modelList));
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xfffaf0, 0x66665b, 2.3));
+  const skyLight = new HemisphereLight(0xfffaf2, 0x93928b, 1.55);
+  scene.add(skyLight);
   const key = new DirectionalLight(0xfff4de, 3.15);
-  key.position.set(3, 7, 4);
-  const fill = new DirectionalLight(0xe4eeff, 1.65);
+  key.position.set(4.5, 7, 4.8);
+  key.castShadow = true;
+  const smallGpu = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4;
+  key.shadow.mapSize.setScalar(smallGpu ? 1024 : 2048);
+  Object.assign(key.shadow.camera, { left: -5, right: 5, bottom: -4.4, top: 4.4, near: .2, far: 21 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = .006;
+  key.shadow.bias = -.00016;
+  key.shadow.radius = 2;
+  const fill = new DirectionalLight(0xe4eeff, 1.22);
   fill.position.set(-4, 1.5, -4);
-  const rim = new DirectionalLight(0xffffff, 0.8);
+  const rim = new DirectionalLight(0xffffff, .51);
   rim.position.set(-1, -2, 5);
   scene.add(key, fill, rim);
   const camera = new PerspectiveCamera(37, 1, 0.1, 50);
@@ -192,6 +242,16 @@ export function initViewer(section, {
   }
 
   for (const picker of pickers) {
+    // On phones the controls sit below the stage. Keep the open palette
+    // and product in view together, rather than making users scroll back.
+    picker.element.addEventListener('toggle', () => {
+      if (!picker.element.open || !scenery || !stackedViewer.matches) return;
+      for (const other of pickers) if (other !== picker) other.element.open = false;
+      const lower = picker.element.getBoundingClientRect().bottom - innerHeight + 12;
+      const upper = stage.getBoundingClientRect().top - 68;
+      const top = Math.max(lower, Math.min(0, upper));
+      if (Math.abs(top) > 1) window.scrollBy({ top, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    });
     picker.element.addEventListener('change', event => {
       if (!renderer || picker.element.hidden || !event.target.matches('input[type=radio]')) return;
       selections.set(selectedFinish(picker).key, event.target.value);
@@ -203,17 +263,60 @@ export function initViewer(section, {
     if (renderer && !frame) frame = requestAnimationFrame(render);
   }
 
+  function pose() {
+    activeModel.update(progress);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function ambient(now) {
+    clearTimeout(wakeup);
+    if (!scenery || document.hidden || !inView) {
+      lastTick = 0;
+      return;
+    }
+    if (lastTick) sceneTime += Math.min(.16, (now - lastTick) / 1000);
+    lastTick = now;
+    const time = reducedMotion.matches ? 5 : sceneTime;
+    scenery.animate(time, camera, progress);
+    // Walkers need moving shadows. Slow gestures need a cheaper cadence
+    // than the motor, whose pose() already refreshes shadows every frame.
+    const walking = weatherId === 'rain' && time < 3.35;
+    if (Math.abs(time - shadowTime) > (walking ? .085 : .28)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowTime = time;
+    }
+    if (!reducedMotion.matches && !frame) {
+      // Motor motion and orbit run on full animation frames. Between
+      // interactions, pace the quieter background activity separately.
+      wakeup = setTimeout(requestRender, smallGpu ? 30 : 19);
+    }
+  }
+
   function render(now) {
     frame = null;
     if (transition) {
-      const elapsed = Math.min(1, (now - transition.start) / transition.duration);
-      const eased = elapsed * elapsed * (3 - 2 * elapsed);
+      const elapsed = Math.max(0, Math.min(1, (now - transition.start) / transition.duration));
+      // Ease into a steady motor speed with continuous velocity and acceleration.
+      const eased = elapsed - Math.sin(2 * Math.PI * elapsed) / (2 * Math.PI);
       progress = transition.from + (target - transition.from) * eased;
-      activeModel.update(progress);
+      pose();
       if (elapsed === 1) transition = null;
       else requestRender();
     }
     controls.update();
+    ambient(now);
+    // Back off just during sustained slow animation or orbit, then return
+    // to the full supersampled frame once the viewer is at rest.
+    if (frame && previousFrame && now - previousFrame > 26) slowFrames++;
+    else slowFrames = 0;
+    previousFrame = frame ? now : 0;
+    if (!frame || slowFrames === 3) {
+      const next = frame ? Math.min(pixelRatio, Math.max(1, pixelRatio * .72)) : pixelRatio;
+      if (next !== motionRatio) {
+        motionRatio = next;
+        renderer.setDrawingBufferSize(stage.clientWidth, stage.clientHeight, motionRatio);
+      }
+    }
     renderer.render(scene, camera);
   }
 
@@ -221,22 +324,99 @@ export function initViewer(section, {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
     camera.aspect = width / height;
-    const { minAspect = 1.19 } = view(models[index].kind);
+    const { minAspect = 1.19 } = productView();
     const scale = Math.max(1, minAspect / camera.aspect);
     camera.position.sub(controls.target).multiplyScalar(scale / fittedScale).add(controls.target);
     fittedScale = scale;
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
+    // Supersample low-DPI displays too, without an unbounded 4K allocation.
+    const pixelBudget = smallGpu ? 1350000 : 2550000;
+    pixelRatio = Math.min(Math.max(1.35, devicePixelRatio), 2.5, Math.sqrt(pixelBudget / (width * height)));
+    motionRatio = pixelRatio;
+    renderer.setDrawingBufferSize(width, height, pixelRatio);
     requestRender();
   }
 
   function resetView() {
-    const { center, offset, minAspect = 1.19 } = view(models[index].kind);
+    const { center, offset, minAspect = 1.19 } = productView();
+    // Flush orbit inertia before resetting or switching mounting modes.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = !reducedMotion.matches;
     controls.target.set(...center);
     fittedScale = Math.max(1, minAspect / camera.aspect);
     camera.position.copy(controls.target).add(new Vector3(...offset).multiplyScalar(fittedScale));
     controls.update();
     requestRender();
+  }
+
+  function installLocation(id) {
+    scenery?.dispose();
+    scenery = null;
+    locationId = id;
+    weatherId = picker.weather;
+    shadowTime = lastTick = sceneTime = 0;
+    clearTimeout(wakeup);
+    const installed = id !== 'studio';
+    if (installed) {
+      scenery = makeLocation(models[index].kind, id, requestRender, weatherId);
+      scenery.animate(reducedMotion.matches ? 5 : 0, camera, progress);
+      scene.add(scenery.group);
+    }
+    studioShadow.visible = !installed;
+    activeModel.setInstalled?.(installed);
+    stage.classList.toggle('is-installed', installed);
+    const night = weatherId === 'night';
+    const overcast = weatherId === 'rain' || weatherId === 'snow';
+    skyLight.color.set(night ? '#99b7ef' : overcast ? '#d8e2f3' : '#fffaf2');
+    key.color.set(night ? '#a0bbff' : overcast ? '#e8effc' : '#fff4de');
+    rim.color.set(night ? '#ffb66a' : '#ffffff');
+    skyLight.intensity = night ? .48 : installed ? 1.16 : 1.55;
+    key.intensity = night ? .68 : overcast ? 1.64 : installed ? 3.38 : 3.15;
+    key.shadow.intensity = overcast ? .35 : 1;
+    fill.intensity = night ? .31 : installed ? .79 : 1.22;
+    rim.intensity = night ? .63 : installed ? .25 : .51;
+    scene.environmentIntensity = night ? .15 : .48;
+    // Keep the camera on the usable side of solid walls, and above the
+    // floor. Freestanding scenes still orbit fully; studio is unrestricted.
+    const limit = scenery?.wall ? Math.PI * .416 : Infinity;
+    controls.minAzimuthAngle = -limit;
+    controls.maxAzimuthAngle = limit;
+    controls.maxPolarAngle = installed ? Math.PI / 2 : Math.PI;
+    controls.minPolarAngle = installed ? .33 : 0;
+    controls.maxDistance = installed ? 15 : 16;
+    controls.minDistance = installed ? 4.25 : 3.4;
+    renderer.shadowMap.needsUpdate = true;
+    requestRender();
+  }
+
+  function changeLocation(id) {
+    if (!renderer || (id === locationId && weatherId === picker.weather)) return;
+    dissolve?.cancel();
+    // Capture just one frame. The new scene remains fully interactive
+    // during the dissolve; no second WebGL context or persistent second scene.
+    let still;
+    if (!reducedMotion.matches && canvas.animate) {
+      renderer.render(scene, camera);
+      still = document.createElement('canvas');
+      still.width = canvas.width;
+      still.height = canvas.height;
+      still.className = 'viewer-dissolve';
+      still.setAttribute('aria-hidden', 'true');
+      still.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.after(still);
+    }
+    const wasInstalled = Boolean(scenery);
+    installLocation(id);
+    if (wasInstalled !== Boolean(scenery)) resetView();
+    renderer.render(scene, camera);
+    if (still) {
+      dissolve = still.animate([
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 0, transform: 'scale(1.055)' },
+      ], { duration: 460, easing: 'cubic-bezier(.22,.65,.27,1)' });
+      dissolve.onfinish = dissolve.oncancel = () => still.remove();
+    }
   }
 
   function showModel(next) {
@@ -250,10 +430,18 @@ export function initViewer(section, {
     }
     activeModel?.group.removeFromParent();
     const { kind } = models[index];
-    if (!cache.has(kind)) cache.set(kind, makeModel(kind));
+    if (!cache.has(kind)) {
+      const model = makeModel(kind);
+      model.group.traverse(object => {
+        if (!object.isMesh || object.material.isMeshBasicMaterial) return;
+        object.castShadow = object.receiveShadow = true;
+      });
+      cache.set(kind, model);
+    }
     activeModel = cache.get(kind);
     scene.add(activeModel.group);
-    activeModel.update(progress);
+    installLocation(picker.sync(kind));
+    pose();
     if (lightAction) updateLighting();
     pickers.forEach(prepareFinishPicker);
     action.textContent = t(target ? labels.close : labels.open);
@@ -269,6 +457,7 @@ export function initViewer(section, {
       return;
     }
     if (slide || index === requestedIndex) return;
+    dissolve?.cancel();
 
     const direction = Math.sign(requestedIndex - index);
     slide = canvas.animate([
@@ -306,7 +495,7 @@ export function initViewer(section, {
     if (reducedMotion.matches) {
       transition = null;
       progress = target;
-      activeModel.update(progress);
+      pose();
     } else {
       transition = { start: performance.now(), from: progress, duration: 1850 * Math.abs(target - progress) + 100 };
     }
@@ -343,6 +532,9 @@ export function initViewer(section, {
   updateDescription();
 
   function showFallback() {
+    dissolve?.cancel();
+    clearTimeout(wakeup);
+    picker?.hide();
     canvas.hidden = true;
     fallback.hidden = false;
     modelActions.hidden = true;
@@ -352,12 +544,16 @@ export function initViewer(section, {
   }
 
   try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'default' });
   } catch {
     showFallback();
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  scene.environment = reflectionMap();
+  scene.environmentIntensity = .48;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  picker = locationPicker(stage, t, changeLocation);
   controls = new OrbitControls(camera, canvas);
   controls.enableDamping = !reducedMotion.matches;
   controls.dampingFactor = 0.085;
@@ -368,16 +564,18 @@ export function initViewer(section, {
   controls.addEventListener('change', requestRender);
   reducedMotion.addEventListener('change', () => {
     controls.enableDamping = !reducedMotion.matches;
+    requestRender();
     if (!reducedMotion.matches || !renderer) return;
+    dissolve?.cancel();
     if (slide) select(requestedIndex);
     if (transition) {
       transition = null;
       progress = target;
-      activeModel.update(progress);
+      pose();
       requestRender();
     }
   });
-  scene.add(makeShadow(shadow));
+  scene.add(studioShadow);
 
   canvas.addEventListener('keydown', event => {
     const operation = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', Home: 'reset' }[event.key]
@@ -398,6 +596,16 @@ export function initViewer(section, {
     if (frame) cancelAnimationFrame(frame);
     select(requestedIndex);
     showFallback();
+  });
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    if (inView) requestRender();
+    else { clearTimeout(wakeup); lastTick = 0; }
+  }).observe(stage);
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(wakeup);
+    lastTick = 0;
+    if (!document.hidden) requestRender();
   });
   new ResizeObserver(() => { if (renderer) resize(); }).observe(stage);
   function placeControls() {

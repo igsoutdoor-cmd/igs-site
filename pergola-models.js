@@ -75,9 +75,18 @@ function buildSlats(group, trim, seal, diffuser) {
   for (let i = 0; i < count; i++) {
     const pivot = new Group();
     pivot.position.set(0, slatY, rear + (i + .5) * pitch);
-    profile(pivot, trim, [innerWidth - .025, .035, pitch - .005], [0, 0, 0]);
-    profile(pivot, trim, [innerWidth - .031, .024, .025], [0, .004, pitch / 2 - .014]);
-    profile(pivot, seal, [innerWidth - .03, .009, .008], [0, .014, -pitch / 2 + .005], .002);
+    // Keep the rotating envelope (including the seal) inside one pitch.
+    // Only the two axle pins reach the bearing tracks at either end.
+    const length = innerWidth - .074;
+    profile(pivot, trim, [length, .035, pitch - .01], [0, 0, 0]);
+    profile(pivot, trim, [length - .006, .009, .016], [0, .018, pitch / 2 - .015], .002);
+    profile(pivot, seal, [length - .005, .007, .008], [0, .015, -pitch / 2 + .008], .002);
+    for (const sign of [-1, 1]) {
+      const pin = new Mesh(new CylinderGeometry(.009, .009, .034, 12), seal);
+      pin.rotation.z = Math.PI / 2;
+      pin.position.x = sign * (length / 2 + .017);
+      pivot.add(pin);
+    }
     if ([3, 9, 15].includes(i)) {
       profile(pivot, diffuser, [innerWidth - .075, .005, .014], [0, -.019, 0], .001);
     }
@@ -105,13 +114,30 @@ function buildCanopy(group, finish, diffuser, roofY) {
   const bays = 8;
   const steps = 24;
   const trackStart = rear + .045;
-  const spread = innerDepth - .09;
+  const spread = innerDepth - .112;
   const fabricWidth = innerWidth - .09;
+  // Length of developed cloth between carriers, with shallow pretension.
+  const arc = new Float64Array(steps + 1);
+  function arcLength(span, sag) {
+    let last = 0;
+    for (let row = 1; row <= steps; row++) {
+      const next = sag * Math.sin(Math.PI * row / steps);
+      arc[row] = arc[row - 1] + Math.hypot(span / steps, next - last);
+      last = next;
+    }
+    return arc[steps];
+  }
+  // The leading carrier is wider than the intermediate ones.
+  const side = .0175;
+  const end = .035;
+  const gaps = [2 * side, side + end].map(inset => ({
+    inset, length: arcLength(spread / bays - inset, .012),
+  }));
   const folds = [];
   const ribs = [];
   for (let i = 0; i <= bays; i++) {
     const rib = new Group();
-    profile(rib, finish, [innerWidth - .055, .042, i === bays ? .07 : .035], [0, 0, 0]);
+    profile(rib, finish, [innerWidth - .073, .042, i === bays ? .07 : .035], [0, 0, 0]);
     if ([2, 4, 6].includes(i)) {
       profile(rib, diffuser, [fabricWidth - .08, .005, .014], [0, -.023, 0], .001);
     }
@@ -136,24 +162,41 @@ function buildCanopy(group, finish, diffuser, roofY) {
     cloth,
     update(openness) {
       const span = (spread + (.52 - spread) * openness) / bays;
-      const sag = .012 + .175 * Math.sqrt(openness * (2 - openness));
+      // Solve the fold between carrier faces rather than stretching the
+      // fabric or feeding it through a rail or its underside light strip.
+      function solve({ inset, length }) {
+        const clear = span - inset;
+        let lo = 0;
+        let hi = length / 2;
+        for (let pass = 0; pass < 15; pass++) {
+          const mid = (lo + hi) / 2;
+          if (arcLength(clear, mid) < length) lo = mid;
+          else hi = mid;
+        }
+        const sag = (lo + hi) / 2;
+        const developed = arcLength(clear, sag);
+        return { clear, sag, uv: arc.map(value => value / developed) };
+      }
+      const [fold, last] = gaps.map(solve);
       ribs.forEach((rib, i) => {
         const z = trackStart + i * span;
         rib.position.set(0, roofY(z) - .125, z);
       });
       folds.forEach((geometry, i) => {
+        const { clear, sag, uv } = i === bays - 1 ? last : fold;
         const points = geometry.attributes.position;
         for (let row = 0; row <= steps; row++) {
           const u = row / steps;
-          const z = trackStart + (i + u) * span;
-          const y = roofY(z) - .113 - sag * Math.sin(Math.PI * u);
+          const z = trackStart + i * span + side + u * clear;
+          const y = roofY(z) - .125 - sag * Math.sin(Math.PI * u);
           for (let column = 0; column < 2; column++) {
             const vertex = row * 2 + column;
+            geometry.attributes.uv.setY(vertex, (i + uv[row]) * 1.85);
             points.setY(vertex, y);
             points.setZ(vertex, z);
           }
         }
-        points.needsUpdate = true;
+        geometry.attributes.uv.needsUpdate = points.needsUpdate = true;
         geometry.computeVertexNormals();
       });
     },
@@ -191,9 +234,11 @@ export function makePergola(kind) {
   const steel = new MeshStandardMaterial({ color: '#858780', metalness: .68, roughness: .43 });
   const decking = new MeshStandardMaterial({ color: '#af9e86', roughness: .89 });
 
+  const platform = new Group();
+  group.add(platform);
   for (let i = 0; i < 18; i++) {
     const plankWidth = (width + .58) / 18;
-    profile(group, decking, [plankWidth - .008, .066, depth + .58],
+    profile(platform, decking, [plankWidth - .008, .066, depth + .58],
       [(i - 8.5) * plankWidth, -.034, 0], .003);
   }
 
@@ -213,7 +258,7 @@ export function makePergola(kind) {
     side.rotation.x = Math.atan(fall / depth);
     const run = Math.hypot(depth - post, (depth - post) * fall / depth);
     profile(side, finish, [post, beam, run], [0, 0, 0]);
-    profile(side, trim, [.051, .038, run - .03], [-Math.sign(x) * .08, tent ? -.128 : -.047, 0]);
+    profile(side, trim, [.051, .038, run - .03], [-Math.sign(x) * .08, tent ? -.128 : .021, 0]);
     if (!tent) profile(side, diffuser, [.014, .005, run - .07], [0, -beam / 2, 0], .001);
     group.add(side);
   }
@@ -237,6 +282,7 @@ export function makePergola(kind) {
 
   return {
     group, update,
+    setInstalled(installed) { platform.visible = !installed; },
     setFinish([base, edge]) {
       finish.color.set(base);
       trim.color.set(edge);
