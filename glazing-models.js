@@ -1,5 +1,5 @@
 import { Mesh, PlaneGeometry } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, rod, sides, texture, turn } from './viewer-workshop.js?v=atelier-20261212';
+import { batch, box, finish, group, rod, sides, texture, turn } from './viewer-workshop.js?v=patio-20261212';
 
 const width = 3.58;
 const height = 2.508;

@@ -1,5 +1,6 @@
 import { MeshBasicMaterial, Vector3 } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, oval, rod, sides, span, turn } from './viewer-workshop.js?v=atelier-20261212';
+import { batch, box, finish, group, oval, rod, sides, span, turn } from './viewer-workshop.js?v=patio-20261212';
+import { makePergola } from './pergola-models.js?v=terrace-20261212';
 import { figure } from './viewer-people.js?v=atelier-20261212';
 
 // This setting is independent of the product: anything added here, including
@@ -9,11 +10,9 @@ export function dress({
   oak, dark, ivory, trim, bronze, plaster, glass, accent,
 }) {
   const night = weather === 'night';
-  const snow = weather === 'snow';
   const lamp = new MeshBasicMaterial({ color: night ? '#ffcc7d' : '#f9e2b4' });
-  const awning = stone(snow ? '#edeff2' : '#97523d');
-  const green = stone(snow ? '#dce6e4' : '#587448');
-  const blossom = stone(snow ? '#eff4f7' : '#ca906a');
+  const green = stone('#587448');
+  const blossom = stone('#ca906a');
   contact(root, 4.3, 1.42);
   for (const x of [-1.35, -.204, .011, .74, .954, 1.34]) {
     for (const z of [-.264, .254]) contact(root, .193, .157, x, z);
@@ -44,77 +43,160 @@ export function dress({
     }
   }
 
-  if (id === 'cafe') {
-    // The timber dining lodge and pendant lights are beyond the maximum
-    // camera radius. At the counter, guests and tables remain separate.
-    const lodge = at(.66, -10.73);
-    block(root, trim, 0, -.093, -8.35, 15.01, .174, 4.01);
+  function sconce(x, y, z) {
+    block(root, dark, x, y, z, .108, .268, .098, .01);
+    block(root, lamp, x, y, z + .052, .072, .19, .012, .003);
+  }
+  function lemonade(x, y, z) {
+    round(root, ivory, x, y + .007, z, .081, .014);
+    round(root, bronze, x, y + .08, z, .046, .132);
+    round(root, ivory, x, y + .148, z, .049, .006);
+    round(root, green, x + .024, y + .19, z, .006, .125).rotation.z = -.17;
+  }
+
+  if (id === 'pergola') {
+    // Use the site's bioclimatic frame, with real open slats, no ZIP screen
+    // and no studio plinth. Set the static pose before the material pass.
+    const pergola = makePergola('bioclimatic');
+    pergola.setInstalled(true, false);
+    pergola.setFinish(['#383d43', '#30373d']);
+    pergola.setLighting(night, night);
+    pergola.update(.91);
+    pergola.group.position.z = .72;
+    for (const part of [...pergola.group.children]) {
+      // batch() traverses all descendants, including hidden subtrees.
+      if (!part.visible) part.removeFromParent();
+    }
+    pergola.group.traverse(part => {
+      if (part.isMesh && !part.material.transparent) part.castShadow = part.receiveShadow = true;
+    });
+    root.add(pergola.group);
+    for (const s of sides) {
+      // An open service bay behind the grill. Only the two ends of the
+      // rear elevation are screened, outside the travel of the hood.
+      const x = s * 1.413;
+      for (let i = -4; i <= 4; i++) {
+        block(root, oak, x + i * .098, 1.217, -.88, .065, 2.41, .084, .003);
+      }
+      for (const y of [.17, 2.25]) block(root, trim, x, y, -.945, .913, .065, .047);
+      sconce(x, 1.885, -.79);
+      for (const z of [-.88, 2.32]) contact(root, .62, .61, s * 1.95, z);
+      olive(s * 2.373, 2.127, .892);
+      hedge(s * 4.939, -4.25, 3.34);
+      table(s * 3.786, -.633, true);
+      table(s * 4.949, -2.867, true);
+      olive(s * 6.397, -.62, 1.12);
+    }
+    // A real dining terrace continues to a glass-fronted restaurant. Its
+    // volume and projected eaves stay beyond the camera's 11.2 m orbit.
+    const lodge = at(.26, -13.05);
+    block(root, trim, 0, -.098, -9.8, 15.01, .18, 6.43);
     block(lodge, oak, 0, 1.624, -1.747, 13.9, 3.39, 3.52);
     panes(lodge, 1.431, 13.22, 2.76, 9);
+    block(lodge, trim, 0, 3.364, -.988, 14.15, .194, 5.32);
+    block(lodge, dark, 0, 3.427, -1.08, 14.2, .104, 5.41);
     for (let i = -4; i <= 4; i++) {
       const x = i * 1.507;
-      block(lodge, trim, x, 3.364, -.988, 1.48, .194, 5.49);
-      block(lodge, dark, x, 3.427, -1.08, 1.49, .104, 5.61);
       round(lodge, dark, x, 2.935, 1.165, .024, .703);
       round(lodge, bronze, x, 2.59, 1.165, .269, .191);
       round(lodge, lamp, x, 2.463, 1.165, .181, .098);
     }
     for (const s of sides) {
       block(lodge, trim, s * 6.67, 1.659, 1.379, .25, 3.364, .25);
-      block(lodge, plaster, s * 4.62, .452, 1.193, 2.85, .917, .74);
-      block(lodge, ivory, s * 4.62, .934, 1.193, 2.96, .091, .827);
-      hedge(s * 4.98, -4.33, 3.58);
-      table(s * 4.55, .47, true);
-      table(s * 2.85, -2.37, true);
-      table(s * 1.65, -5.15, true);
-      olive(s * 5.89, -2.484, 1.24);
-      olive(s * 2.44, 1.651, .81);
+      hedge(s * 2.122, -3.23, 1.971);
+      table(s * 2.3, -5.35, true);
     }
-    const canopy = at(2.82, -10.68);
-    for (let i = -8; i <= 8; i++) {
-      const fabric = i % 2 === 0 ? awning : ivory;
-      block(canopy, fabric, i * .301, 2.909, 1.366, .3, .042, 2.77).rotation.x = .185;
-      block(canopy, fabric, i * .301, 2.562, 2.72, .3, .167, .039);
-    }
-  } else if (id === 'garden') {
-    // Gabled cottage, timber decking, flower boxes and a garden bench.
-    const cottage = at(1.93, -10.64);
-    block(cottage, ivory, 0, 1.493, -2.43, 8.54, 3.179, 4.88);
-    panes(cottage, 1.445, 8.08, 2.558, 5);
-    for (let i = 0; i < 25; i++) {
-      block(cottage, oak, 0, 3.125 + i * .082, -2.43, 8.51 - .334 * i, .084, 4.875);
-    }
-    for (const s of sides) {
-      block(cottage, snow ? ivory : dark, 2.28 * s, 4.04, -2.417, 5.153, .213, 6.038)
-        .rotation.z = -s * .45;
-      block(cottage, trim, s * 4.261, 1.554, .231, .186, 3.178, .553);
-      block(cottage, lamp, s * 3.394, 2.889, .09, .47, .08, .104);
-    }
-    block(cottage, plaster, -2.64, 4.468, -3.786, .66, 2.63, .81);
-    block(cottage, dark, -2.64, 5.816, -3.786, .72, .083, .92);
-    bench(-1.688, -2.815, 2.17);
-    table(-1.688, -1.811);
-    for (const s of sides) {
-      olive(s * 3.18, -2.569, 1.05);
-      hedge(2.061 * s, 2.977, 1.975);
-    }
-    hedge(1.625, -2.768, 2.07);
-    for (const s of sides) {
-      for (let i = -7; i <= 7; i++) {
-        block(root, oak, s * 4.522, .352, i * .371, .064, .718, .139);
+  } else if (id === 'veranda') {
+    // The stove sits along the outward-facing wall, not in the doorway.
+    // The nearest cladding is behind z = -.77; the lifted hood stops at
+    // z = -.46. Keep the paved approach in front and to its left clear.
+    const wall = at(0, -.97);
+    block(wall, plaster, 0, 1.539, -2.757, 13.98, 3.14, 5.514);
+    block(wall, trim, 0, 3.145, -2.67, 14.4, .147, 5.94);
+    block(wall, dark, 0, 3.238, -2.706, 14.47, .061, 6.02);
+    block(wall, dark, 0, .069, .049, 13.93, .127, .091);
+    // A recessed band of large-format staggered stone tiles.
+    const tile = ['#a69785', '#ad9f8a', '#b8aa98', '#998f83'].map(color => stone(color));
+    block(wall, trim, 0, 1.281, .066, 3.787, 2.43, .067);
+    for (let row = 0; row < 8; row++) {
+      const offset = row % 2 ? .5 : 0;
+      for (let i = 0; i < 4 + offset; i++) {
+        const x0 = Math.max(0, i - offset);
+        const x1 = Math.min(4, i + 1 - offset);
+        block(wall, tile[(row + i * 3) % 4], ((x0 + x1) * .5 - 2) * .942, .254 + row * .294,
+          .111, (x1 - x0) * .942 - .008, .286, .028, .003);
       }
-      for (const y of [.252, .645]) block(root, trim, s * 4.465, y, 0, .061, .066, 5.741);
+    }
+    for (const s of sides) {
+      const room = at(s * 4.572, -.97);
+      panes(room, 1.265, 4.253, 2.493, 4);
+      for (const x of [2.064, 2.193, 2.322]) block(wall, oak, s * x, 1.44, .052, .094, 2.884, .115);
+      sconce(s * 2.193, 1.799, -.788);
+      // Side bays of the veranda extend beyond the stone cooking recess.
+      block(wall, trim, s * 4.771, 2.837, 1.368, 4.722, .16, 2.82);
+      for (let j = 0; j < 15; j++) {
+        block(wall, oak, s * (2.547 + j * .32), 2.711, 1.38, .114, .115, 2.76, .004);
+      }
+      block(wall, trim, s * 6.697, 1.36, 2.552, .194, 2.72, .194);
+      block(wall, bronze, s * 4.566, 2.619, 1.375, 3.15, .077, .054);
+      block(wall, lamp, s * 4.566, 2.573, 1.375, 2.95, .019, .036);
+      hedge(s * 5.015, 3.315, 3.425);
+    }
+    // Wall-mounted herb shelf over the sink, clear of the open lid.
+    block(wall, oak, -1.219, 1.699, .232, 1.17, .053, .217, .006);
+    block(wall, lamp, -1.219, 1.669, .285, 1.069, .009, .017);
+    for (const x of [-1.697, -.745]) block(wall, dark, x, 1.602, .163, .037, .147, .058);
+    for (const [i, x] of [-1.602, -1.324, -.884].entries()) {
+      const h = i === 2 ? .197 : .164;
+      round(wall, i === 2 ? trim : ivory, x, 1.725 + h / 2, .232, .082, h);
+      round(wall, bronze, x, 1.725 + h, .232, .086, .012);
+      for (let n = -3; n <= 3; n++) {
+        const leaf = block(wall, green, x + n * .019, 1.778 + h, .231 + .024 * Math.sin(n),
+          .049, .156 + n * .009, .039, .012);
+        leaf.rotation.z = -.279 * n;
+      }
+    }
+    bench(3.879, -.253, 2.273);
+    table(3.879, .842);
+    olive(2.212, -.202, .738);
+    olive(-2.063, -.205, .815);
+    olive(-5.992, 1.545, 1.153);
+    for (let i = 0; i < 6; i++) {
+      block(root, oak, -6.627, .216 + i * .099, .105, .101, .068, 1.84);
     }
   } else {
-    // Pool terrace: keep the water and swimmer visible over the right side.
-    for (const s of sides) {
-      olive(-2.858, s * 1.922, s < 0 ? 1.04 : .784);
-      const ottoman = at(-3.263, s * .563);
-      block(ottoman, oak, 0, .149, 0, .892, .278, .913, .042);
-      block(ottoman, accent, 0, .357, 0, .876, .154, .891, .069);
+    // The pool deck doubles as a serving bar. Seats face the kitchen
+    // across the rear stone ledge, while the working side stays unobstructed.
+    const bar = at(-.082, -1.062);
+    block(bar, trim, 0, .482, 0, 3.63, .96, .322);
+    block(bar, dark, 0, .109, 0, 3.682, .154, .361);
+    block(bar, plaster, 0, 1.006, -.083, 3.806, .102, .601, .02);
+    block(bar, bronze, 0, .941, -.155, 3.691, .027, .347);
+    for (let i = -19; i <= 19; i++) {
+      for (const s of sides) block(bar, oak, i * .09, .58, s * .189, .06, .753, .061, .004);
     }
-    hedge(.034, -2.718, 3.43);
-    for (const x of [-1.725, 1.793]) {
+    for (const side of sides) {
+      block(bar, ivory, side * 1.797, .522, 0, .163, .861, .445);
+      round(bar, bronze, side * 1.578, 1.132, .045, .078, .15);
+      for (let i = -2; i <= 2; i++) {
+        block(bar, green, side * 1.578 + i * .034, 1.278, .046, .046, .254, .044)
+          .rotation.z = -.252 * i;
+      }
+      const stool = at(side * .983, -1.873);
+      contact(stool, .854, .853);
+      round(stool, dark, 0, .027, 0, .205, .053);
+      round(stool, bronze, 0, .369, 0, .039, .722);
+      round(stool, oak, 0, .711, 0, .208, .049);
+      round(stool, accent, 0, .759, 0, .212, .064);
+      block(stool, bronze, 0, .257, .126, .298, .028, .041, .007);
+      lemonade(side * .983 - .23, 1.057, -1.212);
+      olive(-2.851, side * 1.954, side < 0 ? 1.036 : .794);
+      const seat = at(-3.263, side * .563);
+      block(seat, oak, 0, .149, 0, .892, .278, .913, .042);
+      block(seat, accent, 0, .357, 0, .876, .154, .891, .069);
+    }
+    hedge(.034, -2.897, 3.43);
+    for (const x of [-1.82, 1.817]) {
       round(root, dark, x, .382, -2.737, .054, .771);
       round(root, lamp, x, .793, -2.737, .055, .113);
     }
@@ -137,18 +219,13 @@ export function guests(root, id, weather) {
   const people = finish('#ffffff', .78, 0, { vertexColors: true });
   const extra = [];
   const add = options => extra.push(figure(root, people, { weather, ...options }));
-  if (weather === 'rain' || weather === 'snow') {
-    // No open-air food preparation in a downpour.
-    add({ x: 1.985, z: -.41, yaw: -.9, action: weather === 'rain' ? 'umbrella' : 'tea', second: true });
-    return time => extra.forEach(move => move(time));
-  }
-  if (id === 'cafe') {
-    for (const s of sides) add({ x: 2.85 + s * .71, z: -2.37, yaw: -s * (turn + .26),
+  if (id === 'pergola') {
+    for (const s of sides) add({ x: 3.786 + s * .71, z: -.633, yaw: -s * (turn + .26),
       seat: .475, action: s === -1 ? 'tea' : 'talk', second: s === 1 });
   } else if (id === 'pool' && weather === 'day') {
-    add({ x: 3.13, z: -.36, yaw: Math.PI, action: 'swim' });
-  } else if (id === 'garden') {
-    add({ x: -1.39, z: -2.744, yaw: .45, seat: .434, action: 'phone', second: true });
+    add({ x: 3.23, z: .12, yaw: Math.PI, action: 'swim' });
+  } else if (id === 'veranda') {
+    add({ x: 3.531, z: -.191, yaw: -.424, seat: .434, action: 'phone', second: true });
   }
 
   const meat = finish('#b56039', .52, .04);
