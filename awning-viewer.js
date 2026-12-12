@@ -56,8 +56,8 @@ const models = [
 const labels = {
   heading: ['Маркизы в 3D', '3D форматындағы маркизалар', 'Awnings in 3D'],
   modelList: ['Тип маркизы', 'Маркиза түрі', 'Awning type'],
-  open: ['Раскрыть маркизу', 'Маркизаны ашу', 'Extend awning'],
-  close: ['Сложить маркизу', 'Маркизаны жинау', 'Retract awning'],
+  open: ['Раскрыть\nмаркизу', 'Маркизаны ашу', 'Extend awning'],
+  close: ['Сложить\nмаркизу', 'Маркизаны жинау', 'Retract awning'],
   fabricFinish: ['Ткань', 'Мата', 'Fabric'],
   windLoad: ['Ветровая нагрузка до 25 м/с', 'Жел жүктемесі 25 м/с дейін', 'Wind load up to 25 m/s'],
   productionTime: ['Срок изготовления от 10 до 30 рабочих дней', 'Дайындау мерзімі 10–30 жұмыс күні', 'Production time of 10–30 working days'],

@@ -58,8 +58,8 @@ if (section) initViewer(section, {
     modelList: ['Тип перголы', 'Пергола түрі', 'Pergola type'],
     open: ['Открыть крышу', 'Шатырды ашу', 'Open roof'],
     close: ['Закрыть крышу', 'Шатырды жабу', 'Close roof'],
-    zipDown: ['Опция: опустить боковую ZIP-штору', 'Қосымша: бүйірлік ZIP пердені түсіру', 'Optional: lower the side ZIP screen'],
-    zipUp: ['Опция: поднять боковую ZIP-штору', 'Қосымша: бүйірлік ZIP пердені көтеру', 'Optional: raise the side ZIP screen'],
+    zipDown: ['Опция: опустить\nбоковую ZIP-штору', 'Қосымша: бүйірлік\nZIP пердені түсіру', 'Optional: lower\nthe side ZIP screen'],
+    zipUp: ['Опция: поднять\nбоковую ZIP-штору', 'Қосымша: бүйірлік\nZIP пердені көтеру', 'Optional: raise\nthe side ZIP screen'],
     fallback: [
       '3D недоступно в этом браузере. Фото и видео обеих пергол есть ниже.',
       'Бұл браузерде 3D қолжетімсіз. Екі перголаның фотосы мен бейнесі төменде.',

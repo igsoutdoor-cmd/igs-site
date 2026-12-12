@@ -160,7 +160,11 @@ export function initViewer(section, {
     reset: 'M4 10a8 8 0 1 1 1.6 7M4 4v6h6',
   };
   lightAction?.replaceChildren(icon('M9 17c0-3-4-3.8-4-8a7 7 0 1 1 14 0c0 4.2-4 5-4 8ZM10 21h4'), document.createElement('span'));
-  zipAction?.replaceChildren(document.createElement('span'), icon('M12 4v15M5 12l7 7 7-7', 14));
+  // Opposite paths share the same 12,12 centre; no transform origin or
+  // font-dependent arrow glyph can shift the symbol between states.
+  const zipArrow = icon('M12 3V21M3 12L12 21L21 12', 12);
+  zipArrow.setAttribute('stroke-width', 2.25);
+  zipAction?.replaceChildren(document.createElement('span'), zipArrow);
   const viewButtons = [...stage.querySelectorAll('[data-view-action]')];
   viewButtons.forEach(button => {
     button.replaceChildren(icon(symbols[button.dataset.viewAction]));
@@ -535,8 +539,11 @@ export function initViewer(section, {
   }
 
   function describeScreen() {
-    zipAction.title = t(zipTarget ? labels.zipUp : labels.zipDown);
-    zipAction.querySelector('span').textContent = stackedViewer.matches ? 'ZIP' : zipAction.title;
+    const label = t(zipTarget ? labels.zipUp : labels.zipDown);
+    zipAction.title = label.replace('\n', ' ');
+    zipAction.querySelector('span').textContent = stackedViewer.matches ? 'ZIP' : label;
+    zipArrow.firstElementChild.setAttribute('d', zipTarget
+      ? 'M12 21V3M3 12L12 3L21 12' : 'M12 3V21M3 12L12 21L21 12');
     zipAction.setAttribute('aria-label', zipAction.title);
     zipAction.setAttribute('aria-pressed', String(Boolean(zipTarget)));
   }

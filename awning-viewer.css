@@ -559,7 +559,19 @@
 .viewer-locations select{text-align:center;text-align-last:center}
 .awning-model-actions .viewer-light svg{display:none}
 .awning-viewer .viewer-zip{gap:.36rem}
-.awning-viewer .viewer-zip[aria-pressed="true"] svg{transform:rotate(180deg)}
+/* The two intentional lines set the intrinsic width of the ZIP caption.
+   Keep the icon next to those letters, not the far end of a full-width line. */
+.awning-viewer .viewer-zip span,
+.awning-viewer .awning-motion-button{white-space:pre-line}
+.awning-viewer .viewer-zip svg{margin-inline-end:-1px}
+.awning-viewer .viewer-light span,
+.awning-viewer .viewer-zip span{line-height:1.18}
+.awning-viewer .viewer-light span,
+.awning-stage .viewer-zip span{text-box:trim-both cap alphabetic}
+@supports not (text-box:trim-both cap alphabetic){
+  .awning-viewer .viewer-light span,
+  .awning-stage .viewer-zip span{position:relative;top:.07em}
+}
 .awning-viewer .awning-model-actions > button{margin:0}
 @media(min-width:901px){
   .awning-description .awning-model-actions{
