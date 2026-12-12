@@ -1,3 +1,4 @@
+import { buildSurroundings, footprint } from './viewer-architecture.js?v=district-20261212';
 import { installLightPool } from './viewer-lights.js?v=terrace-20261212';
 import { addGuests } from './viewer-people.js?v=terrace-20261212';
 import {
@@ -143,10 +144,25 @@ function skyline(ctx, w, h, city, random, weather, crest) {
   if (alatau.naturalWidth) {
     // Looking south, the higher eastern massif is on the left. The inside
     // of the cylinder reverses the horizontal UV direction.
+    // Feather the ends of the measured sector into the surrounding foothills.
+    // Otherwise a hard vertical edge is visible at oblique orbit angles.
+    const ridges = document.createElement('canvas');
+    ridges.width = Math.ceil(.406 * w);
+    ridges.height = Math.ceil(.237 * h);
+    const layer = ridges.getContext('2d');
+    layer.drawImage(alatau, 0, 0, ridges.width, ridges.height);
+    layer.globalCompositeOperation = 'destination-in';
+    const fade = layer.createLinearGradient(0, 0, ridges.width, 0);
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(.07, '#fff');
+    fade.addColorStop(.93, '#fff');
+    fade.addColorStop(1, 'transparent');
+    layer.fillStyle = fade;
+    layer.fillRect(0, 0, ridges.width, ridges.height);
     ctx.save();
     ctx.translate(.745 * w, crest * h);
     ctx.scale(-1, 1);
-    ctx.drawImage(alatau, 0, 0, .406 * w, .237 * h);
+    ctx.drawImage(ridges, 0, 0);
     ctx.restore();
   }
   if (city) {
@@ -334,7 +350,8 @@ export function makeLocation(kind, id, invalidate, weather) {
   const windowUnit = kind === 'window';
   const awning = windowUnit || kind === 'cassette' || kind === 'open';
   const portal = kind === 'standalone';
-  const rooftop = id === 'loggia' || id === 'roof';
+  const rooftop = id === 'loggia' || id === 'roof' || id === 'balcony';
+  const site = footprint(id, portal, awning);
   const city = ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
   const courtyard = !awning && !portal;
   const house = courtyard && (id === 'roof' || id === 'garden');
@@ -399,8 +416,8 @@ export function makeLocation(kind, id, invalidate, weather) {
   }
   if (!alatau.complete) alatau.addEventListener('load', refreshSky, { once: true });
   const groundMap = texture(768, 768, (ctx, w, h) => surface(ctx, w, h, wood, random),
-    rooftop ? 6 : 25, rooftop ? 4 : 25);
-  const ground = stone(rain ? '#7c878c' : '#ffffff', {
+    site.width / 2.4, site.depth / 2.4);
+  const ground = stone(rain ? '#7c878c' : id === 'parking' && !snow ? '#737c83' : '#ffffff', {
     map: snow ? null : groundMap, bumpMap: groundMap, bumpScale: .002,
     roughness: rain ? .53 : .81, metalness: rain ? .04 : 0,
   });
@@ -434,8 +451,17 @@ export function makeLocation(kind, id, invalidate, weather) {
     return node;
   }
 
-  add(root, new CylinderGeometry(30, 30, 32, 80, 1, true), canvas, 0, 0, 0, false);
-  const deck = add(root, new PlaneGeometry(rooftop ? 14.4 : 60, rooftop ? 9.6 : 60), ground, 0, -.001, rooftop ? 1.58 : 0, false);
+  // At maximum radius the top of the original 32 m sky cylinder was
+  // visible. Extend only its outer rows, preserving the mountains' elevation.
+  const dome = new CylinderGeometry(30, 30, 56, 80, 7, true);
+  const { position, uv } = dome.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (Math.abs(y) === 20) position.setY(i, 16 * Math.sign(y));
+    uv.setY(i, Math.max(.001, Math.min(.999, .5 + position.getY(i) / 32)));
+  }
+  add(root, dome, canvas, 0, 0, 0, false);
+  const deck = add(root, new PlaneGeometry(site.width, site.depth), ground, 0, -.001, site.center, false);
   deck.rotation.x = -Math.PI / 2;
   deck.receiveShadow = true;
 
@@ -506,6 +532,7 @@ export function makeLocation(kind, id, invalidate, weather) {
       for (let j = 0; j < 6; j++) {
         block(seat, oak, sx * (w / 2 - .034), .418, j * .125 - .315, .079, .373, .092, .009);
       }
+      if (w < 1.23) continue;
       const pillow = block(seat, accent, sx * (w / 2 - .35), .615, -.052, .4, .41, .16, .07);
       pillow.rotation.set(-.23, .08 * sx, .23 * sx);
     }
@@ -515,9 +542,31 @@ export function makeLocation(kind, id, invalidate, weather) {
     const unit = at(x, z);
     contact(unit, .96, .96);
     const height = cafe ? .72 : .35;
-    round(unit, dark, 0, .018, 0, .23, .036);
-    round(unit, cafe ? dark : oak, 0, height / 2, 0, cafe ? .036 : .24, height);
-    round(unit, cafe ? oak : plaster, 0, height, 0, cafe ? .43 : .49, .052);
+    const low = id === 'garden' || id === 'veranda' || (id === 'roof' && kind === 'tent');
+    const square = cafe && (kind === 'open' || portal);
+    if (low || square) {
+      const w = low ? 1.22 : .78;
+      const d = low ? .63 : .71;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        block(unit, dark, sx * (w / 2 - .08), height / 2, sz * (d / 2 - .08), .041, height, .041);
+      }
+      block(unit, square ? plaster : oak, 0, height, 0, w, .052, d, .018);
+      if (low) {
+        for (let j = -2; j <= 2; j++) block(unit, oak, 0, .137, j * .103, w - .141, .025, .079);
+      }
+    } else {
+      round(unit, dark, 0, .018, 0, .23, .036);
+      round(unit, cafe ? dark : oak, 0, height / 2, 0, cafe ? .036 : .24, height);
+      round(unit, cafe ? oak : plaster, 0, height, 0, cafe ? .43 : .49, .052);
+    }
+    if (cafe || id === 'garden') {
+      round(unit, trim, 0, height + .102, -.156, .055, .157);
+      for (let i = -2; i <= 2; i++) {
+        const sprig = add(unit, blade, leaves[(i + 2) % 3], i * .02, height + .209, -.156, false);
+        sprig.rotation.z = .391 * i;
+        sprig.scale.y = .547;
+      }
+    }
     for (const side of [-1, 1]) {
       round(unit, ivory, side * .19, height + .038, 0, .087, .014);
       round(unit, ivory, side * .19, height + .085, 0, .05, .087);
@@ -529,18 +578,9 @@ export function makeLocation(kind, id, invalidate, weather) {
       for (const dx of [-.18, .18]) {
         for (const dz of [-.18, .18]) round(chair, dark, dx, .22, dz, .018, .44);
       }
-      block(chair, oak, 0, .45, 0, .45, .048, .45, .02);
-      block(chair, oak, side * .205, .645, 0, .044, .38, .44, .02).rotation.z = -side * .13;
+      block(chair, square ? accent : oak, 0, .45, 0, .45, .048, .45, .02);
+      block(chair, square ? trim : oak, side * .205, .645, 0, .044, .38, .44, .02).rotation.z = -side * .13;
     }
-  }
-
-  function railing(z) {
-    const frame = at(0, z);
-    const balustrade = stone('#83a3ad', { transparent: true, opacity: .15, depthWrite: false, roughness: .19 });
-    block(frame, balustrade, 0, .48, 0, 15, .91, .016);
-    block(frame, dark, 0, .97, 0, 15, .045, .045);
-    block(frame, dark, 0, .06, 0, 15, .12, .085);
-    for (let i = -5; i <= 5; i++) block(frame, dark, i * 1.42, .5, 0, .034, .92, .045);
   }
 
   function glazing(width, height, sill, z, panes) {
@@ -558,7 +598,7 @@ export function makeLocation(kind, id, invalidate, weather) {
     const sill = kiosk ? 1.05 : shop ? .16 : windowUnit ? .74 : .04;
     const opening = windowUnit ? 2.94 : 4.27;
     const height = kiosk ? 3.12 : 3.24;
-    const finish = kiosk ? trim : id === 'cafe' ? stone('#bd8968') : plaster;
+    const finish = kiosk ? trim : id === 'cafe' ? stone(kind === 'cassette' ? '#bb8061' : '#47746c') : plaster;
     // Local ground is 1.45 below the awning origin. The mounting plates
     // terminate flush with this wall; the articulated arms stay in front.
     block(root, finish, 0, height / 2, -.405, width, height, .345);
@@ -681,8 +721,8 @@ export function makeLocation(kind, id, invalidate, weather) {
   }
 
   function car() {
-    const unit = at(0, -.12, -.085);
-    const paint = stone('#aebac2', { roughness: .26, metalness: .43 });
+    const unit = at(0, -.12, kind === 'tent' ? .069 : -.085);
+    const paint = stone(kind === 'tent' ? '#496461' : '#aebac2', { roughness: .26, metalness: .43 });
     const windshield = stone('#394d5b', { roughness: .17, metalness: .38 });
     const rubber = stone('#25282a');
     const lamp = stone('#fffae4', { emissive: '#88765e' });
@@ -786,22 +826,20 @@ export function makeLocation(kind, id, invalidate, weather) {
     // Narrow garden beds along the boundary, with separate grass blades
     // rather than large faceted green approximations for the hedge.
     const bed = at(0, -4.15);
-    bed.scale.y = .71;
+    // Leave clearance even for the near plane on a low rear orbit.
+    bed.scale.y = .55;
     const grass = stone(snow ? '#e2e8ec' : '#7e9367', { map: grain });
-    block(bed, grass, 0, -.019, -12.96, 60, .048, 26);
+    block(bed, grass, 0, -.059, .22, 19, .2, 1.3);
     block(bed, plaster, 0, .51, 0, 19, 1.02, .19);
     for (let i = 0; i < 11; i++) block(bed, oak, 0, 1.06 + i * .074, 0, 19, .055, .081);
     for (let i = -5; i <= 5; i++) block(bed, dark, i * 1.83, 1.41, .058, .05, .81, .052);
     block(bed, plaster, 0, .225, .455, 19, .45, .74);
     block(bed, soil, 0, .452, .46, 18.9, .016, .61);
-    for (let i = 0; i < 690; i++) {
+    for (let i = 0; i < 480; i++) {
       const h = random() * .65 + .38;
       const leaf = add(bed, blade, leaves[i % 3], random() * 18 - 9, .4 + h * .37, .23 + random() * .49);
       leaf.scale.set(1.27, h / .32, 1);
       leaf.rotation.set(random() - .5, random() * 6, random() * 1.5 - .75);
-    }
-    for (const x of [-6.8, -4.2, 4.2, 6.8]) {
-      if (id !== 'pool' || x < 0) olive(x, -3.12, 1.045 + random() * .22);
     }
   }
 
@@ -809,19 +847,31 @@ export function makeLocation(kind, id, invalidate, weather) {
   if (portal) zipOpening();
   if (house) residence();
   if (rooftop) cityscape();
-  if (rooftop || id === 'balcony') railing(id === 'balcony' ? 4.75 : -3.1);
-  if (!rooftop && !awning && !portal) planting();
+  if (id === 'pool' && courtyard || id === 'parking' && kind !== 'tent') planting();
+  buildSurroundings({
+    root, id, kind, portal, awning, rooftop, house, integrated, snow, night, rain,
+    site, at, block, round, add, sphere, blade, stone, texture, random,
+    oak, dark, trim, plaster, ivory, bronze, glass, leaves, soil, upholstery, accent,
+  });
   if (id === 'pool') pool();
   if (id === 'parking') car();
   else if (id === 'cafe') {
     for (const x of [-1.19, 1.19]) table(x, z0, true);
   } else if (!windowUnit) {
-    bench(0, z0 - .68, 2.14);
+    if (id === 'balcony' || id === 'loggia' || id === 'pool') {
+      for (const sign of [-1, 1]) bench(sign * .53, z0 - .68, 1, -sign * .069);
+    } else bench(0, z0 - .68, 2.14);
     table(0, z0 + .38);
-    if (courtyard && !house && id !== 'pool') bench(-1.4, .45, 1.15, Math.PI / 2);
+    if (id === 'veranda' && !portal) bench(1.62, z0 + .74, 1.28, -Math.PI / 2);
+    if (id === 'roof' && kind === 'tent') {
+      bench(3.74, -1.7, 2.54);
+      table(3.74, -.66);
+    }
   }
-  if (!house) olive(windowUnit ? -1.98 : -2.42, z0 + .11, windowUnit ? .66 : .9);
-  olive(windowUnit ? 1.95 : id === 'pool' ? (awning ? 1.97 : -2.39) : 2.58, z0 - .74, windowUnit ? .54 : .73);
+  if (id !== 'parking') {
+    if (!house && !(id === 'pool' && !awning)) olive(windowUnit ? -1.98 : -2.42, z0 + .11, windowUnit ? .66 : .9);
+    olive(windowUnit ? 1.95 : id === 'pool' ? (awning ? 1.97 : -2.39) : 2.58, z0 - .74, windowUnit ? .54 : .73);
+  }
   // Assemble at the origin before translating, so mounted products and
   // their surroundings keep the same floor level at every orbit angle.
   if (night) {

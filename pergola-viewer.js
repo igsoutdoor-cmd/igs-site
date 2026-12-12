@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=district-20261212';
 import { makePergola, paintPergolaFabric } from './pergola-models.js?v=terrace-20261212';
 
 const models = [
