@@ -444,3 +444,151 @@
   .viewer-locations.has-weather label{font-size:.67rem}
   .viewer-locations.has-weather button{width:31px}
 }
+
+.awning-viewer .awning-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: auto;
+}
+
+.awning-viewer .awning-model-actions button {
+  min-height: 44px;
+}
+
+.awning-viewer :is(.viewer-light,.viewer-zip) {
+  border: 1px solid var(--viewer-line);
+  border-radius: 999px;
+  padding: .6rem .85rem;
+  background: #f9f7f1;
+  color: var(--viewer-ink);
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.awning-viewer :is(.viewer-light,.viewer-zip):hover,
+.awning-viewer :is(.viewer-light,.viewer-zip)[aria-pressed="true"] {
+  border-color: #a87930;
+  background-color: #f3e4c5;
+}
+
+@media (max-width: 900px) {
+  .awning-viewer .awning-view-actions {
+    left: .65rem;
+    right: .65rem;
+    bottom: .65rem;
+    align-items: center;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: .3rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions button {
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: .4rem .5rem;
+    font-size: .75rem;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .awning-viewer .awning-view-actions {
+    left: .5rem;
+    right: .5rem;
+    gap: .25rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem;
+  }
+
+  .awning-viewer .awning-view-actions .awning-model-actions button {
+    padding-inline: .2rem;
+    font-size: .7rem;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 360px) {
+  .awning-viewer .awning-view-actions {
+    left: .375rem;
+    right: .375rem;
+    gap: .2rem;
+  }
+
+  .awning-viewer .awning-view-actions [data-view-action] {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Centre the actual control content, independent of font metrics and language. */
+.awning-viewer button,
+.awning-viewer .awning-view-actions button[data-view-action]{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  line-height:1.18;
+  box-sizing:border-box;
+}
+.awning-viewer :is(button,.awning-model-actions,.awning-view-actions)[hidden]{display:none}
+.awning-viewer button svg{display:block;flex:none;pointer-events:none}
+.awning-viewer .viewer-locations button{padding:0}
+.viewer-locations button:first-child::after{transform:translateX(14%) rotate(135deg)}
+.viewer-locations button:nth-of-type(2)::after{transform:translateX(-14%) rotate(-45deg)}
+.viewer-locations select{text-align:center;text-align-last:center}
+.awning-model-actions .viewer-light svg{display:none}
+.awning-viewer .viewer-zip{gap:.36rem}
+.awning-viewer .viewer-zip[aria-pressed="true"] svg{transform:rotate(180deg)}
+.awning-viewer .awning-model-actions > button{margin:0}
+@media(min-width:901px){
+  .awning-description .awning-model-actions{
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .awning-description .awning-model-actions > button{
+    padding-inline:.6rem;
+    text-wrap:balance;
+  }
+  .awning-description .viewer-zip{grid-column:1/-1}
+}
+@media(max-width:480px){
+  .awning-viewer .awning-view-actions .awning-model-actions.has-zip{
+    grid-template-columns:minmax(0,1fr) 40px minmax(52px,.74fr);
+  }
+  .awning-model-actions.has-zip .viewer-light span{display:none}
+  .awning-model-actions.has-zip .viewer-light svg{display:block}
+  .awning-viewer .viewer-zip{gap:.16rem}
+}
+@media(max-width:360px){
+  .awning-viewer .awning-view-actions .awning-model-actions.has-zip{
+    grid-template-columns:minmax(0,1fr) 34px 45px;
+  }
+  .awning-viewer .awning-view-actions .awning-model-actions button{
+    font-size:.65rem;
+    padding-inline:.11rem;
+  }
+  .awning-viewer .awning-view-actions .awning-model-actions .viewer-zip{gap:0}
+  .awning-viewer .awning-view-actions .awning-model-actions .viewer-light{padding-inline:0}
+}

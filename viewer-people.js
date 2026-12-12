@@ -76,7 +76,7 @@ function sculpt(target, material, draw) {
   return result;
 }
 
-function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, path }) {
+function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, path, doorway, hat }) {
   const cold = weather === 'snow';
   const wet = weather === 'rain';
   const swimming = action === 'swim';
@@ -85,7 +85,7 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
   const phone = action === 'phone';
   const skin = second ? '#c38963' : '#dca783';
   const hair = second ? '#342520' : '#4b3124';
-  const shirt = cold ? (second ? '#99472d' : '#446359') : wet ? '#bc782c'
+  const shirt = cold ? (second ? '#99472d' : '#446359') : wet ? (second ? '#bc782c' : '#527486')
     : swimming ? '#274858' : second ? '#407373' : '#efe4ca';
   const trousers = second ? '#c3ac8e' : '#394855';
   const ink = '#282728';
@@ -148,7 +148,14 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
     const cap = cold ? '#b17746' : swimming ? '#487c84' : hair;
     oval(cap, 0, .162, -.025, .106, .091, .119);
     oval(cap, 0, .097, -.067, .094, .107, .063);
-    if (cold || swimming) {
+    if (hat) {
+      // Woven crown, narrow red ribbon and broad turned brim.
+      oval('#d4a34d', 0, .186, -.002, .206, .014, .213);
+      oval('#ebbe62', 0, .189, -.002, .196, .011, .203);
+      loft('#e3b760', [[.187, .132, .137], [.209, .126, .133], [.261, .117, .124],
+        [.295, .098, .101], [.31, .056, .058], [.313, 0, 0]]);
+      loft('#bb2c24', [[.201, .132, .137], [.231, .126, .133]]);
+    } else if (cold || swimming) {
       oval(cap, 0, .148, -.002, .109, .035, .12);
       if (cold) oval(cap, 0, .249, -.016, .037, .043, .035);
     } else if (second) {
@@ -244,7 +251,7 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
         hand.rotation.z = -s * (.35 + emphasis * .35);
       } else if (swimming) {
         wrist.set(s * (.305 + .161 * beat), .592 + .273 * Math.cos(t * 2.1), .12);
-      } else if (path) {
+      } else if (path || doorway) {
         wrist.set(.235 * s, -.068 + stride * .082, .087 - s * step * .226);
       }
       // Two-bone elbow solve in shoulder space; the hand stays with the prop.
@@ -264,8 +271,31 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
   return time => {
     const t = time + (second ? 1.8 : .26);
     const amount = Math.min(1, time / 3.15);
-    const stride = path ? Math.min(1, (1 - amount) * 6) : 0;
+    let stride = path ? Math.min(1, (1 - amount) * 6) : 0;
+    if (doorway) {
+      const phase = time % 16;
+      const ease = n => {
+        const v = Math.max(0, Math.min(1, n));
+        return v * v * (3 - 2 * v);
+      };
+      // First get out of the rain, then move between the room and the
+      // sheltered seating through the unobstructed side opening.
+      const toDoor = ease((phase - 7.3) / 2.85);
+      const toDeck = ease((phase - 12.05) / 2.85);
+      const turnIn = ease((phase - 6.48) / .82);
+      const turnOut = ease((phase - 10.67) / 1.3);
+      const outside = doorway === 'from-rain' && time < 4.01;
+      const arriving = time < 4.01 && !outside;
+      const u = ease(time / 3.34);
+      rig.position.x = x - 2.61 * (arriving ? 1 - u : toDoor - toDeck);
+      rig.position.z = z + (outside ? 2.41 * (1 - u) : 0);
+      rig.rotation.y = Math.PI / 2 - Math.PI * (turnIn - turnOut)
+        + (outside ? Math.PI / 2 * (1 - ease((time - 3.18) / .71)) : 0);
+      const walk = arriving || outside ? u : toDoor - toDeck;
+      stride = Math.min(1, 6 * walk, 6 * (1 - walk));
+    }
     const step = Math.sin(time * 6.15) * stride;
+    if (doorway) rig.position.y = .912 + .018 * Math.abs(step) + (rig.position.x < -2.04 ? .011 : 0);
     if (path) {
       rig.position.x = x + path[0] * (1 - amount);
       rig.position.z = z + path[1] * (1 - amount);
@@ -276,7 +306,7 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
     head.rotation.y = phone ? .13 : .146 * Math.sin(t * .99) * (1 - lift);
     head.rotation.x = phone ? .53 + .035 * Math.sin(t * 2) : .102 + .059 * Math.sin(t * (second ? 2.4 : 1.62));
     torso.rotation.x = (phone ? .127 : .026) + .015 * Math.sin(t * 1.4);
-    torso.rotation.y = path ? -.149 * step : .04 * Math.sin(t * .91);
+    torso.rotation.y = path || doorway ? -.149 * step : .04 * Math.sin(t * .91);
     if (swimming) {
       torso.rotation.x = 1.29;
       head.rotation.x = -1.14;
@@ -287,12 +317,17 @@ function figure(root, material, { x, z, yaw = 0, action, seat, second, weather, 
   };
 }
 
-export function addGuests(root, kind, id, weather, z0) {
+export function addGuests(root, kind, id, weather, z0, house) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: .78 });
   const actors = [];
   const add = options => actors.push(figure(root, material, { ...options, weather }));
   const pergola = ['bioclimatic', 'tent', 'pergola'].includes(kind);
-  if (weather === 'rain') {
+  if (house) {
+    add({ x: .33, z: -.62, yaw: -.63, seat: .434, action: 'tea',
+      hat: id === 'roof' && kind === 'bioclimatic' && weather === 'day' });
+    add({ x: -.977, z: .765, second: true, action: 'phone',
+      doorway: weather === 'rain' && kind !== 'pergola' ? 'from-rain' : 'from-room' });
+  } else if (weather === 'rain') {
     if (id === 'parking') add({ x: -1.42, z: .37, yaw: Math.PI, path: [0, 3.1] });
     else if (pergola) {
       // Approach from the open side, never through a moving ZIP curtain.

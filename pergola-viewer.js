@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=locations-20261212';
-import { makePergola, paintPergolaFabric } from './pergola-models.js?v=locations-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
+import { makePergola, paintPergolaFabric } from './pergola-models.js?v=terrace-20261212';
 
 const models = [
   {
@@ -58,8 +58,8 @@ if (section) initViewer(section, {
     modelList: ['Тип перголы', 'Пергола түрі', 'Pergola type'],
     open: ['Открыть крышу', 'Шатырды ашу', 'Open roof'],
     close: ['Закрыть крышу', 'Шатырды жабу', 'Close roof'],
-    lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
-    lightOff: ['Выключить свет', 'Жарықты өшіру', 'Turn lights off'],
+    zipDown: ['Опция: опустить боковую ZIP-штору', 'Қосымша: бүйірлік ZIP пердені түсіру', 'Optional: lower the side ZIP screen'],
+    zipUp: ['Опция: поднять боковую ZIP-штору', 'Қосымша: бүйірлік ZIP пердені көтеру', 'Optional: raise the side ZIP screen'],
     fallback: [
       '3D недоступно в этом браузере. Фото и видео обеих пергол есть ниже.',
       'Бұл браузерде 3D қолжетімсіз. Екі перголаның фотосы мен бейнесі төменде.',

@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=locations-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
 import { makeZip } from './zip-models.js?v=locations-20261212';
 
 const price = ['85 000 ₸/м²', '85 000 ₸/м²', '85,000 ₸/m²'];

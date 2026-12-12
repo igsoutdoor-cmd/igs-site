@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=locations-20261212';
-import { makeAwning } from './awning-models.js?v=locations-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=terrace-20261212';
+import { makeAwning } from './awning-models.js?v=terrace-20261212';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
 

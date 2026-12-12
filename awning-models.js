@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, PlaneGeometry, RepeatWrapping, RoundedBoxGeometry,
   Shape, SphereGeometry, SRGBColorSpace, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
+import { makeLightSpill } from './viewer-lights.js?v=terrace-20261212';
 import { stripedFabrics } from './awning-fabrics.js';
 
 const up = new Vector3(0, 1, 0);
@@ -244,7 +245,8 @@ export function makeAwning(kind) {
   const trim = metal(cassette ? 0x393d44 : 0xa8a9a6);
   const cavity = metal(0x222525, 0.62);
   const steel = metal(0xabb0ad, 0.29);
-  const light = cassette ? new MeshBasicMaterial({ color: 0xffd5a2 }) : null;
+  const diffuser = new MeshBasicMaterial({ color: 0x979797 });
+  const light = cassette ? diffuser : null;
   const chosen = stripedFabrics.find(([code]) => code === (windowAwning ? '2165' : '1476'));
   const fabric = fabricMaterial(cassette ? [['#46484b', 1]] : chosen[2], width, reach);
   const y = 1.35;
@@ -288,6 +290,15 @@ export function makeAwning(kind) {
     if (windowAwning) crank(group, width / 2 - 0.035, y, -0.025, finish, steel, cavity);
   }
 
+  const spill = makeLightSpill(width, reach, -1.439);
+  spill.position.z = reach * .44;
+  spill.visible = false;
+  group.add(spill);
+  if (!cassette) {
+    const line = windowAwning ? 1.22 : 1.159;
+    profile(group, width - .71, .016, .04, .004, trim, 0, line, -.11);
+    profile(group, width - .79, .008, .035, .003, diffuser, 0, line - .009, -.107);
+  }
   const front = new Group();
   group.add(front);
   if (cassette) {
@@ -342,5 +353,12 @@ export function makeAwning(kind) {
     finish.color.set(base);
     trim.color.set(edge);
   }
-  return { group, update, setFinish, setFabric: fabric.setBands };
+  return {
+    group, update, setFinish, setFabric: fabric.setBands,
+    setLighting(on, night) {
+      spill.visible = on;
+      spill.material.opacity = night ? 1 : .74;
+      diffuser.color.set(on ? '#ffdcaa' : '#979797');
+    },
+  };
 }

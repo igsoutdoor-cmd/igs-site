@@ -4,9 +4,11 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
-import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=locations-20261212';
+import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=terrace-20261212';
 
 export const viewerLabels = {
+  lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
+  lightOff: ['Выключить свет', 'Жарықты өшіру', 'Turn lights off'],
   jump: ['Посмотреть в 3D', '3D форматында көру', 'View in 3D'],
   eyebrow: ['Конструкция в деталях', 'Құрылымның бөлшектері', 'Construction details'],
   controls: ['Перетащите, чтобы повернуть', 'Бұру үшін сүйреңіз', 'Drag to rotate'],
@@ -96,6 +98,7 @@ export function initViewer(section, {
   const action = section.querySelector('.awning-motion-button');
   const modelActions = action.closest('.awning-model-actions') ?? action;
   const lightAction = modelActions.querySelector('[data-viewer-light]');
+  const zipAction = modelActions.querySelector('[data-viewer-zip]');
   const tabs = [...section.querySelectorAll('.awning-model-tab')];
   const info = section.querySelector('.awning-model-panel');
   const modelPrice = info.querySelector('.awning-model-price');
@@ -113,6 +116,9 @@ export function initViewer(section, {
   let progress = initialProgress;
   let target = initialTarget;
   let lightsOn = false;
+  let zipAmount = 0;
+  let zipTarget = 0;
+  let zipMotion;
   let transition;
   let frame;
   let controls;
@@ -137,8 +143,27 @@ export function initViewer(section, {
   document.querySelectorAll('[data-awning-label]').forEach(element => {
     element.textContent = t(labels[element.dataset.awningLabel]);
   });
+  function icon(path, size = 18) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const stroke = document.createElementNS(svg.namespaceURI, 'path');
+    for (const [attribute, value] of Object.entries({
+      viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+      'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true,
+    })) svg.setAttribute(attribute, value);
+    stroke.setAttribute('d', path);
+    svg.append(stroke);
+    return svg;
+  }
+  const symbols = {
+    zoomIn: 'M4 12h16M12 4v16',
+    zoomOut: 'M4 12h16',
+    reset: 'M4 10a8 8 0 1 1 1.6 7M4 4v6h6',
+  };
+  lightAction?.replaceChildren(icon('M9 17c0-3-4-3.8-4-8a7 7 0 1 1 14 0c0 4.2-4 5-4 8ZM10 21h4'), document.createElement('span'));
+  zipAction?.replaceChildren(document.createElement('span'), icon('M12 4v15M5 12l7 7 7-7', 14));
   const viewButtons = [...stage.querySelectorAll('[data-view-action]')];
   viewButtons.forEach(button => {
+    button.replaceChildren(icon(symbols[button.dataset.viewAction]));
     button.title = t(labels[button.dataset.viewAction]);
     button.setAttribute('aria-label', button.title);
   });
@@ -277,10 +302,12 @@ export function initViewer(section, {
     if (lastTick) sceneTime += Math.min(.16, (now - lastTick) / 1000);
     lastTick = now;
     const time = reducedMotion.matches ? 5 : sceneTime;
-    scenery.animate(time, camera, progress);
+    scenery.animate(time, camera, progress, zipAmount);
     // Walkers need moving shadows. Slow gestures need a cheaper cadence
     // than the motor, whose pose() already refreshes shadows every frame.
-    const walking = weatherId === 'rain' && time < 3.35;
+    const phase = time % 16;
+    const walking = (weatherId === 'rain' && time < 3.35)
+      || (scenery.house && (time < 3.35 || (phase > 7.3 && phase < 10.15) || (phase > 12.05 && phase < 14.9)));
     if (Math.abs(time - shadowTime) > (walking ? .085 : .28)) {
       renderer.shadowMap.needsUpdate = true;
       shadowTime = time;
@@ -294,6 +321,14 @@ export function initViewer(section, {
 
   function render(now) {
     frame = null;
+    if (zipMotion) {
+      const elapsed = Math.max(0, Math.min(1, (now - zipMotion.start) / zipMotion.duration));
+      zipAmount = zipMotion.from + (zipTarget - zipMotion.from) * (.5 - .5 * Math.cos(Math.PI * elapsed));
+      activeModel.updateScreen(zipAmount);
+      renderer.shadowMap.needsUpdate = true;
+      if (elapsed === 1) zipMotion = null;
+      else requestRender();
+    }
     if (transition) {
       const elapsed = Math.max(0, Math.min(1, (now - transition.start) / transition.duration));
       // Ease into a steady motor speed with continuous velocity and acceleration.
@@ -360,11 +395,18 @@ export function initViewer(section, {
     const installed = id !== 'studio';
     if (installed) {
       scenery = makeLocation(models[index].kind, id, requestRender, weatherId);
-      scenery.animate(reducedMotion.matches ? 5 : 0, camera, progress);
+      scenery.animate(reducedMotion.matches ? 5 : 0, camera, progress, zipAmount);
       scene.add(scenery.group);
     }
     studioShadow.visible = !installed;
-    activeModel.setInstalled?.(installed);
+    activeModel.setInstalled?.(installed, scenery?.house);
+    if (zipAction) {
+      zipAction.hidden = !scenery?.house;
+      modelActions.classList.toggle('has-zip', !zipAction.hidden);
+      activeModel.updateScreen(zipAmount);
+      describeScreen();
+    }
+    if (lightAction) updateLighting();
     stage.classList.toggle('is-installed', installed);
     const night = weatherId === 'night';
     const overcast = weatherId === 'rain' || weatherId === 'snow';
@@ -380,8 +422,9 @@ export function initViewer(section, {
     // Keep the camera on the usable side of solid walls, and above the
     // floor. Freestanding scenes still orbit fully; studio is unrestricted.
     const limit = scenery?.wall ? Math.PI * .416 : Infinity;
-    controls.minAzimuthAngle = -limit;
-    controls.maxAzimuthAngle = limit;
+    controls.minAzimuthAngle = scenery?.house ? .025 : -limit;
+    controls.maxAzimuthAngle = scenery?.house ? Math.PI - .025 : limit;
+    controls.update();
     controls.maxPolarAngle = installed ? Math.PI / 2 : Math.PI;
     controls.minPolarAngle = installed ? .33 : 0;
     controls.maxDistance = installed ? 15 : 16;
@@ -442,7 +485,6 @@ export function initViewer(section, {
     scene.add(activeModel.group);
     installLocation(picker.sync(kind));
     pose();
-    if (lightAction) updateLighting();
     pickers.forEach(prepareFinishPicker);
     action.textContent = t(target ? labels.close : labels.open);
     resetView();
@@ -483,9 +525,27 @@ export function initViewer(section, {
   }
 
   function updateLighting() {
-    activeModel.setLighting(lightsOn);
-    lightAction.textContent = t(lightsOn ? labels.lightOff : labels.lightOn);
+    activeModel.setLighting(lightsOn, weatherId === 'night');
+    scenery?.setLighting?.(lightsOn);
+    const caption = t(lightsOn ? labels.lightOff : labels.lightOn);
+    lightAction.querySelector('span').textContent = lightAction.title = caption;
+    lightAction.setAttribute('aria-label', caption);
     lightAction.setAttribute('aria-pressed', String(lightsOn));
+    requestRender();
+  }
+
+  function describeScreen() {
+    zipAction.title = t(zipTarget ? labels.zipUp : labels.zipDown);
+    zipAction.querySelector('span').textContent = stackedViewer.matches ? 'ZIP' : zipAction.title;
+    zipAction.setAttribute('aria-label', zipAction.title);
+    zipAction.setAttribute('aria-pressed', String(Boolean(zipTarget)));
+  }
+
+  function settleScreen() {
+    zipMotion = null;
+    zipAmount = zipTarget;
+    activeModel.updateScreen(zipAmount);
+    renderer.shadowMap.needsUpdate = true;
     requestRender();
   }
 
@@ -567,6 +627,7 @@ export function initViewer(section, {
     requestRender();
     if (!reducedMotion.matches || !renderer) return;
     dissolve?.cancel();
+    if (zipMotion) settleScreen();
     if (slide) select(requestedIndex);
     if (transition) {
       transition = null;
@@ -586,6 +647,15 @@ export function initViewer(section, {
   });
   viewButtons.forEach(button => button.addEventListener('click', () => moveView(button.dataset.viewAction)));
   action.addEventListener('click', toggleModel);
+  zipAction?.addEventListener('click', () => {
+    zipTarget = 1 - zipTarget;
+    describeScreen();
+    if (reducedMotion.matches) settleScreen();
+    else {
+      zipMotion = { start: performance.now(), from: zipAmount, duration: 1750 * Math.abs(zipTarget - zipAmount) + 120 };
+      requestRender();
+    }
+  });
   lightAction?.addEventListener('click', () => {
     lightsOn = !lightsOn;
     updateLighting();
@@ -610,6 +680,7 @@ export function initViewer(section, {
   new ResizeObserver(() => { if (renderer) resize(); }).observe(stage);
   function placeControls() {
     if (!renderer) return;
+    if (zipAction) describeScreen();
     const finishAnchor = info.querySelector(stackedViewer.matches ? '.awning-model-text' : '.awning-ral-note');
     const focusedElement = document.activeElement;
     for (const { element } of pickers) info.insertBefore(element, finishAnchor);

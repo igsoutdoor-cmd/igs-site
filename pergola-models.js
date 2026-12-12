@@ -1,7 +1,10 @@
 import {
-  CanvasTexture, CylinderGeometry, DirectionalLight, Group, Mesh, MeshBasicMaterial,
+  CanvasTexture, CylinderGeometry, DirectionalLight, Group, Mesh,
   MeshStandardMaterial, PlaneGeometry, RepeatWrapping, RoundedBoxGeometry, SRGBColorSpace,
 } from './assets/vendor/three-awning-0.183.2.min.js';
+
+import { makeLightSpill } from './viewer-lights.js?v=terrace-20261212';
+import { makeZip } from './zip-models.js?v=locations-20261212';
 
 const DOUBLE_SIDE = 2; // THREE.DoubleSide is not exported by the shared viewer bundle.
 const width = 3.9;
@@ -203,25 +206,6 @@ function buildCanopy(group, finish, diffuser, roofY) {
   };
 }
 
-function makeLightSpill() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext('2d');
-  const glow = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-  glow.addColorStop(0, '#ffd29a80');
-  glow.addColorStop(.55, '#ffca7b3b');
-  glow.addColorStop(1, '#ffca7b00');
-  context.fillStyle = glow;
-  context.fillRect(0, 0, 128, 128);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  const spill = new Mesh(new PlaneGeometry(width * 1.1, depth * 1.08),
-    new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  spill.rotation.x = -Math.PI / 2;
-  spill.position.y = .001;
-  return spill;
-}
-
 export function makePergola(kind) {
   const group = new Group();
   const tent = kind === 'tent';
@@ -266,7 +250,8 @@ export function makePergola(kind) {
     const y = roofY(z);
     profile(group, finish, [width + post, beam, post], [0, y, z]);
     profile(group, trim, [innerWidth, .03, .035], [0, y - .078, z - Math.sign(z) * .071]);
-    if (!tent) profile(group, diffuser, [innerWidth, .005, .014], [0, y - beam / 2, z], .001);
+    if (!tent) profile(group, diffuser, [innerWidth, .01, .014],
+      [0, y - beam / 2 + .003, z + Math.sign(z) * (post / 2 - .005)], .001);
   }
   if (tent) {
     profile(group, trim, [innerWidth, .045, .54], [0, roofY(rear + .25) + .095, rear + .22]);
@@ -276,24 +261,62 @@ export function makePergola(kind) {
   const update = canopy ? canopy.update : buildSlats(group, trim, seal, diffuser);
   const fill = new DirectionalLight('#ffc78d', 0);
   fill.position.set(0, height - .22, .35);
-  const spill = makeLightSpill();
+  const spill = makeLightSpill(width, depth);
   spill.visible = false;
   group.add(fill, spill);
 
+  // Optional side screen in house scenes only. Keep the front open for
+  // access and the left side free for the doorway. Size to the lower beam.
+  let sideScreen;
+  function mountScreen() {
+    if (sideScreen) return;
+    sideScreen = makeZip('standalone');
+    const screen = sideScreen.group;
+    screen.rotation.y = Math.PI / 2;
+    screen.scale.set((depth - .224) / 3.58, (roofY(depth / 2) - beam / 2 - .003) / 2.508, 1);
+    screen.position.set(width / 2 - 1.43, 0, 0);
+    sideScreen.setFinish([finish.color, trim.color]);
+    sideScreen.setFabric([['#aaa293']]);
+    screen.traverse(node => {
+      if (node.isMesh) node.castShadow = node.receiveShadow = true;
+    });
+    // A level mounting bar bridges the difference on the sloped tent roof.
+    if (tent) {
+      const cap = new PlaneGeometry(.14, 2.95);
+      const points = cap.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const x = i % 2 ? 1.73 : -1.73;
+        const delta = ((x + 1.73) / 3.46) * .213;
+        points.setXYZ(i, x, 2.508 + (i < 2 ? delta : 0), 1.45);
+      }
+      cap.computeVertexNormals();
+      const shim = new Mesh(cap, finish);
+      screen.add(shim);
+    }
+    group.add(screen);
+  }
+
   return {
     group, update,
-    setInstalled(installed) { platform.visible = !installed; },
+    setInstalled(installed, attached) {
+      platform.visible = !installed;
+      if (attached) mountScreen();
+      if (sideScreen) sideScreen.group.visible = Boolean(attached);
+    },
+    updateScreen(amount) { sideScreen?.update(amount); },
     setFinish([base, edge]) {
+      sideScreen?.setFinish([base, edge]);
       finish.color.set(base);
       trim.color.set(edge);
     },
     setFabric([[color]]) {
       canopy.cloth.color.set(color);
     },
-    setLighting(on) {
-      diffuser.emissiveIntensity = on ? 2.7 : 0;
+    setLighting(on, night) {
+      diffuser.emissiveIntensity = on ? 3.2 : 0;
       diffuser.color.set(on ? '#fff0d5' : '#a4a39d');
-      fill.intensity = on ? .42 : 0;
+      fill.intensity = on ? (night ? .23 : .42) : 0;
+      spill.material.opacity = night ? 1 : .8;
       spill.visible = on;
     },
   };

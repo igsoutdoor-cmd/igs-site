@@ -1,4 +1,5 @@
-import { addGuests } from './viewer-people.js?v=locations-20261212';
+import { installLightPool } from './viewer-lights.js?v=terrace-20261212';
+import { addGuests } from './viewer-people.js?v=terrace-20261212';
 import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, RepeatWrapping, RoundedBoxGeometry, SphereGeometry, SRGBColorSpace, Vector3,
@@ -205,7 +206,7 @@ function surface(ctx, w, h, wood, random) {
 
 // One batched set of camera-facing quads in world space. Clip precipitation
 // at the actual moving canopy instead of laying a filter over the product.
-function precipitation(root, weather, kind, random) {
+function precipitation(root, weather, kind, random, house) {
   const snow = weather === 'snow';
   const count = snow ? 510 : 860;
   const narrow = kind === 'window';
@@ -237,7 +238,8 @@ function precipitation(root, weather, kind, random) {
   particles.renderOrder = 3;
   root.add(particles);
 
-  function covered(x, y, z, amount) {
+  function covered(x, y, z, amount, screen) {
+    if (house && x < -2.04 && Math.abs(z) < 2.8 && y < 3.03) return true;
     if (awning) {
       if (z < 0) return true;
       const extent = narrow ? 1.62 * Math.sin(.04 + amount * 1.19) : 3.06 * amount;
@@ -245,19 +247,20 @@ function precipitation(root, weather, kind, random) {
     }
     if (kind === 'standalone') return z < 1.6 && y < 2.8;
     if (y > 2.65 || Math.abs(x) > 2 || Math.abs(z) > 1.64) return false;
+    if (house && kind !== 'pergola' && x > 1.95 - .13 * (1 - screen)) return false;
     if (kind === 'tent') return z < 1.53 - amount * 2.44;
-    if (kind === 'bioclimatic') return amount < .35 || Math.sin(z * 39) > amount;
+    if (kind === 'bioclimatic') return Math.abs(Math.sin(z * 19.54)) >= 1 - Math.cos(amount * Math.PI * .4);
     return z < 1.5 && z > -1.35;
   }
 
-  return (time, camera, progress) => {
+  return (time, camera, progress, screen) => {
     const r = camera.matrixWorld.elements;
     for (let i = 0; i < count; i++) {
       const d = drops[i];
       const x = d.x + (snow ? .16 * Math.sin(time * 1.4 + d.y) : 0);
       const y = 6 - (d.y + time * (snow ? .73 : 6.7) * d.size) % 6;
       const h = d.size * (snow ? .022 : .129);
-      const w = covered(x, y, d.z, progress) ? 0 : d.size * (snow ? .022 : .007);
+      const w = covered(x, y, d.z, progress, screen) ? 0 : d.size * (snow ? .022 : .007);
       const wind = snow ? 0 : .019;
       for (let k = 0; k < 4; k++) {
         const sx = k % 2 ? w : -w;
@@ -334,6 +337,8 @@ export function makeLocation(kind, id, invalidate, weather) {
   const rooftop = id === 'loggia' || id === 'roof';
   const city = ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
   const courtyard = !awning && !portal;
+  const house = courtyard && (id === 'roof' || id === 'garden');
+  const integrated = kind === 'pergola';
   const wood = ['balcony', 'roof', 'veranda', 'loggia'].includes(id);
   const floor = awning ? -1.45 : 0;
   const z0 = awning ? 1.4 : 0;
@@ -610,6 +615,48 @@ export function makeLocation(kind, id, invalidate, weather) {
   }
 
   let ripples;
+  // The actual opening faces +X. The sliding leaf parks behind its
+  // neighbouring fixed glass pane, leaving a clear route onto the deck.
+  function residence() {
+    const face = integrated ? -1.968 : -2.063;
+    const wall = at(face, 0, Math.PI / 2);
+    const tint = stone(id === 'roof' ? '#ccc3b1' : '#e8d9bf');
+    const interior = stone('#bb8d67', { emissive: night ? '#895a30' : '#26170d' });
+    const glow = new MeshBasicMaterial({ color: night ? '#ffe1a9' : '#f9f1dc' });
+    const edge = id === 'roof' ? dark : oak;
+    // Local X maps to -Z. The doorway spans local X -1.344 to -.246.
+    block(wall, tint, -2.128, 1.51, -.13, 1.49, 3.02, .26);
+    block(wall, tint, 2.366, 1.51, -.13, 1.02, 3.02, .26);
+    block(wall, tint, .226, 2.735, -.13, 3.265, .57, .26);
+    block(wall, edge, 0, 3.052, -1.39, 5.91, .1, 2.96);
+    block(wall, stone('#383b39'), 0, 3.125, -1.39, 5.94, .058, 3);
+    for (const x of [-2.755, 2.765]) block(wall, tint, x, 1.51, -1.56, .2, 3.02, 2.78);
+    for (let i = 0; i < 11; i++) {
+      block(wall, oak, -2.78 + i * .123, 1.497, .02, .071, 2.974, .048);
+    }
+    for (const x of [-1.379, -.209, .807, 1.828]) block(wall, dark, x, 1.22, -.049, .069, 2.44, .106);
+    block(wall, glass, .812, 1.195, -.104, 2.044, 2.386, .036);
+    for (const y of [.02, 2.414]) block(wall, dark, .225, y, -.049, 3.26, .052, .119);
+    block(wall, bronze, -.148, 1.081, .021, .024, .402, .049, .007);
+    for (const x of [-1.565, 1.604]) {
+      // Small stand-off connectors span the gap between post and structure.
+      block(wall, dark, x * (integrated ? .847 : 1), 2.482, .021, .104, .11, .044);
+    }
+    // A recessed, furnished entrance, not a painted door texture.
+    block(wall, interior, 0, 1.484, -2.882, 5.53, 2.968, .16);
+    block(wall, oak, 0, .003, -1.435, 5.45, .015, 2.79);
+    block(wall, trim, -1.092, .481, -2.477, 1.739, .894, .437);
+    block(wall, plaster, -1.092, .952, -2.47, 1.783, .057, .483);
+    block(wall, dark, -1.05, 1.77, -2.772, 1.29, .9, .087);
+    block(wall, ivory, -1.05, 1.77, -2.711, 1.159, .783, .044);
+    block(wall, accent, -.985, 1.744, -2.68, .492, .5, .036).rotation.z = -.44;
+    round(wall, glow, -.8, 2.947, -1.19, .251, .067);
+    for (const x of [-2.121, 2.37]) {
+      block(wall, dark, x, 1.921, .078, .148, .46, .118, .012);
+      block(wall, glow, x, 1.921, .14, .106, .35, .03);
+    }
+  }
+
   function pool() {
     const water = stone('#89dbdf', {
       roughness: .2, metalness: .16,
@@ -760,6 +807,7 @@ export function makeLocation(kind, id, invalidate, weather) {
 
   if (awning) facade();
   if (portal) zipOpening();
+  if (house) residence();
   if (rooftop) cityscape();
   if (rooftop || id === 'balcony') railing(id === 'balcony' ? 4.75 : -3.1);
   if (!rooftop && !awning && !portal) planting();
@@ -770,15 +818,16 @@ export function makeLocation(kind, id, invalidate, weather) {
   } else if (!windowUnit) {
     bench(0, z0 - .68, 2.14);
     table(0, z0 + .38);
-    if (courtyard && id !== 'pool') bench(-1.4, .45, 1.15, Math.PI / 2);
+    if (courtyard && !house && id !== 'pool') bench(-1.4, .45, 1.15, Math.PI / 2);
   }
-  olive(windowUnit ? -1.98 : -2.42, z0 + .11, windowUnit ? .66 : .9);
+  if (!house) olive(windowUnit ? -1.98 : -2.42, z0 + .11, windowUnit ? .66 : .9);
   olive(windowUnit ? 1.95 : id === 'pool' ? (awning ? 1.97 : -2.39) : 2.58, z0 - .74, windowUnit ? .54 : .73);
   // Assemble at the origin before translating, so mounted products and
   // their surroundings keep the same floor level at every orbit angle.
   if (night) {
     const lantern = new MeshBasicMaterial({ color: '#ffddb1' });
     for (const sx of [-1, 1]) {
+      if (house && sx < 0) continue;
       const x = sx * (awning ? (windowUnit ? 1.74 : 2.63) : portal ? 1.96 : 2.31);
       const z = awning ? -.075 : portal ? 1.63 : -1.94;
       const y = awning || portal ? 1.95 : .59;
@@ -788,15 +837,39 @@ export function makeLocation(kind, id, invalidate, weather) {
     }
   }
   batch(root);
-  const guests = addGuests(root, kind, id, weather, z0);
-  const falling = rain || snow ? precipitation(root, weather, kind, random) : null;
+  const guests = addGuests(root, kind, id, weather, z0, house);
+  const falling = rain || snow ? precipitation(root, weather, kind, random, house) : null;
+  // Keep the finish visible in the protected footprint. Match exposure to
+  // the roof edge / slat tilt; a lowered side screen cuts the windy margin.
+  let cover;
+  if (falling && (courtyard || portal)) {
+    const boards = texture(768, 768, (ctx, w, h) => surface(ctx, w, h, true, random), 1.6, 1.1);
+    const dry = stone('#ebd8c0', { map: boards, roughness: .84, transparent: true, depthWrite: false });
+    const patch = add(root, new PlaneGeometry(1, 1), dry, 0, -.0003, 0, false);
+    patch.rotation.x = -Math.PI / 2;
+    patch.renderOrder = -1;
+    patch.receiveShadow = true;
+    cover = (amount, screen) => {
+      const left = integrated ? -1.91 : portal ? -3.4 : -2.003;
+      const right = integrated ? 1.91 : portal ? 3.4 : house ? 1.82 + .13 * screen : 2.003;
+      const back = integrated ? -1.29 : portal ? -2.08 : -1.63;
+      const front = kind === 'tent' ? 1.53 - amount * 2.44
+        : kind === 'bioclimatic' ? 1.63 : 1.1 + .33 * amount;
+      dry.opacity = kind === 'bioclimatic' ? 1 - Math.sin(amount * Math.PI / 2) ** 2 : 1;
+      patch.position.set((left + right) / 2, -.0003, (front + back) / 2);
+      patch.scale.set(right - left, front - back, 1);
+      boards.repeat.set((right - left) * .45, (front - back) * .39);
+    };
+  }
+  const setLighting = integrated || portal ? undefined : installLightPool(root, kind, floor, night);
   group.position.y = floor;
   return {
-    group, wall: awning || portal,
-    animate(time, camera, progress) {
+    group, house, setLighting, wall: awning || portal,
+    animate(time, camera, progress, screen = 0) {
       guests(time);
       ripples?.set(time * .024, .02 * Math.sin(time * 1.06));
-      falling?.(time, camera, progress);
+      falling?.(time, camera, progress, screen);
+      cover?.(progress, screen);
     },
     dispose() {
       alatau.removeEventListener('load', refreshSky);
