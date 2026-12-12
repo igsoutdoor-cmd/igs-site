@@ -10,10 +10,12 @@ const glazedOpenings = ['loggia', 'veranda', 'cafe'];
 const isGlazing = kind => kind === 'sliding' || kind === 'folding' || kind === 'guillotine';
 const locations = {
   sliding: glazedOpenings,
-  folding: glazedOpenings,
+  // The projecting stack needs a terrace beyond the sill. A loggia
+  // ends at the facade and is only suitable here for in-plane travel.
+  folding: ['veranda', 'cafe'],
   guillotine: glazedOpenings,
   panorama: ['roof', 'garden', 'pool'],
-  kitchen: ['cafe', 'garden', 'pool'],
+  kitchen: ['pergola', 'veranda', 'pool'],
   cassette: ['balcony', 'garden', 'cafe'],
   open: ['veranda', 'cafe', 'pool'],
   window: ['window', 'boutique', 'kiosk'],
@@ -39,9 +41,9 @@ const names = {
 };
 
 const kitchenLocations = {
-  cafe: ['Загородное кафе', 'Қала сыртындағы кафе', 'Country café'],
-  garden: ['Дача', 'Саяжай', 'Country house'],
-  pool: ['У бассейна', 'Бассейн маңы', 'Poolside'],
+  pergola: ['В перголе', 'Перголада', 'In a pergola'],
+  veranda: ['На веранде', 'Верандада', 'On a veranda'],
+  pool: ['Бар у бассейна', 'Бассейн бары', 'Pool bar'],
 };
 
 // Native menu for touch / assistive technology and step buttons for quick comparisons.
@@ -65,7 +67,14 @@ export function locationPicker(stage, t, choose) {
     day: ['День', 'Күндіз', 'Day'], night: ['Ночь', 'Түн', 'Night'],
     rain: ['Ливень', 'Нөсер', 'Heavy rain'], snow: ['Снег', 'Қар', 'Snow'],
   };
-  for (const [value, text] of Object.entries(options)) weather.add(new Option(t(text), value));
+  const weatherIds = Object.keys(options);
+  function setWeatherOptions(kind) {
+    const ids = kind === 'kitchen' ? ['day', 'night'] : weatherIds;
+    if (weather.length === ids.length) return;
+    const previous = weather.value;
+    weather.replaceChildren(...ids.map(id => new Option(t(options[id]), id)));
+    weather.value = ids.includes(previous) ? previous : 'day';
+  }
   conditions.append(title, weather);
   function syncWeather() {
     conditions.hidden = select.value === 'studio';
@@ -93,6 +102,7 @@ export function locationPicker(stage, t, choose) {
     hide() { panel.hidden = true; },
     get weather() { return conditions.hidden ? 'day' : weather.value; },
     sync(kind) {
+      setWeatherOptions(kind);
       const options = ['studio', ...locations[kind]];
       const selected = options.includes(select.value) ? select.value
         : select.value ? options[1] : 'studio';
@@ -358,7 +368,8 @@ export function batch(root) {
 export function makeLocation(kind, id, invalidate, weather, product) {
   const kitchen = kind === 'kitchen';
   const pavilion = kind === 'panorama';
-  const countryCafe = kitchen && id === 'cafe';
+  // The freestanding pergola uses a broad timber terrace as its site.
+  const siteId = kitchen && id === 'pergola' ? 'veranda' : id;
   const night = weather === 'night';
   const rain = weather === 'rain';
   const snow = weather === 'snow';
@@ -369,12 +380,12 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   const awning = windowUnit || kind === 'cassette' || kind === 'open';
   const portal = kind === 'standalone' || isGlazing(kind);
   const rooftop = id === 'loggia' || id === 'roof' || id === 'balcony';
-  const site = footprint(id, portal, awning);
-  const city = !countryCafe && ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
+  const site = footprint(siteId, portal, awning);
+  const city = ['balcony', 'roof', 'loggia', 'boutique', 'kiosk', 'cafe'].includes(id);
   const courtyard = !awning && !portal;
   const house = courtyard && !pavilion && !kitchen && (id === 'roof' || id === 'garden');
   const integrated = kind === 'pergola' || pavilion;
-  const wood = countryCafe || ['balcony', 'roof', 'veranda', 'loggia'].includes(id);
+  const wood = ['balcony', 'roof', 'veranda', 'loggia'].includes(siteId);
   const floor = awning ? -1.45 : 0;
   const z0 = awning ? 1.4 : 0;
   let seed = 497;
@@ -867,7 +878,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   if (rooftop) cityscape();
   if (id === 'pool' && courtyard || id === 'parking' && kind !== 'tent') planting();
   buildSurroundings({
-    root, id: countryCafe ? 'veranda' : id, kind, portal, awning, rooftop, house, integrated, snow, night, rain,
+    root, id: siteId, kind, portal, awning, rooftop, house, integrated, snow, night, rain,
     site, at, block, round, add, sphere, blade, stone, texture, random,
     oak, dark, trim, plaster, ivory, bronze, glass, leaves, soil, upholstery, accent,
   });
@@ -897,7 +908,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   }
   // Assemble at the origin before translating, so mounted products and
   // their surroundings keep the same floor level at every orbit angle.
-  if (night) {
+  if (night && !kitchen) {
     const lantern = new MeshBasicMaterial({ color: '#ffddb1' });
     for (const sx of [-1, 1]) {
       if (house && sx < 0) continue;
@@ -938,7 +949,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   const setLighting = integrated || portal || kitchen ? undefined : installLightPool(root, kind, floor, night);
   group.position.y = floor;
   return {
-    group, house, setLighting, wall: awning || portal,
+    group, house, setLighting, wall: awning || portal || (kitchen && id === 'veranda'),
     animate(time, camera, progress, screen = 0) {
       guests(time, progress);
       ripples?.set(time * .024, .02 * Math.sin(time * 1.06));

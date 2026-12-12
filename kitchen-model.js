@@ -1,8 +1,8 @@
 import {
   ExtrudeGeometry, Mesh, PlaneGeometry, Shape, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
-import { batch, box, finish, group, oval, rod, sides, span, texture, turn } from './viewer-workshop.js?v=atelier-20261212';
-import { dress, guests } from './kitchen-settings.js?v=atelier-20261212';
+import { batch, box, finish, group, oval, rod, sides, span, texture, turn } from './viewer-workshop.js?v=patio-20261212';
+import { dress, guests } from './kitchen-settings.js?v=patio-20261212';
 
 // Reconstructed from the straight showroom unit. These are proportions
 // for the illustration, not fabrication dimensions or a technical drawing.

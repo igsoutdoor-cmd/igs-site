@@ -16,6 +16,8 @@
 .glazing-viewer:not([data-kind="sliding"]) .glazing-options,
 .glazing-viewer[data-kind="panorama"] li:has(.awning-model-price){display:none}
 .glazing-options > div{
+  position:relative;
+  isolation:isolate;
   border:1px solid var(--viewer-line);
   border-radius:999px;
   padding:.14rem;
@@ -31,10 +33,26 @@
   line-height:1.23;
   background:transparent;
 }
-.glazing-options button[aria-pressed="true"]{
+.glazing-options > div::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  inset:.14rem auto .14rem .14rem;
+  box-sizing:border-box;
+  width:calc(50% - .14rem);
+  border-radius:999px;
   background:#fffefa;
-  border-color:#d9d2c3;
+  border:1px solid #d9d2c3;
   box-shadow:0 1px 3px #46352010;
+  transform:translateX(0);
+  transition:transform .32s cubic-bezier(.22,.76,.18,1);
+}
+.glazing-options > div:has(> button:last-child[aria-pressed="true"])::before{
+  transform:translateX(100%);
+}
+@media(prefers-reduced-motion:reduce){
+  .glazing-options > div::before{transition:none}
 }
 .glazing-options button:hover{border-color:#a39376}
 .glazing-viewer .awning-model-spec{margin:.8rem 0}

@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=atelier-20261212';
-import { makeGlazing } from './glazing-models.js?v=atelier-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=patio-20261212';
+import { makeGlazing } from './glazing-models.js?v=patio-20261212';
 
 const framedPrice = ['250 000 ₸/м²', '250 000 ₸/м²', '250,000 ₸/m²'];
 const framelessPrice = ['150 000 ₸/м²', '150 000 ₸/м²', '150,000 ₸/m²'];
@@ -112,9 +112,10 @@ if (section) {
   for (const button of section.querySelectorAll('[data-glazing]')) {
     button.addEventListener('click', () => {
       const key = button.dataset.glazing;
+      if (button.getAttribute('aria-pressed') === 'true') return;
       choices[key] = button.value === 'true';
       for (const option of button.parentElement.children) option.setAttribute('aria-pressed', String(option === button));
-      viewer?.refreshVariant();
+      viewer?.refreshVariant(choices[key]);
     });
   }
 }

@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=atelier-20261212';
-import { makeKitchen } from './kitchen-model.js?v=atelier-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=patio-20261212';
+import { makeKitchen } from './kitchen-model.js?v=patio-20261212';
 
 const section = document.querySelector('.kitchen-viewer');
 if (section) initViewer(section, {
@@ -29,10 +29,11 @@ if (section) initViewer(section, {
   makeModel: makeKitchen,
   view: () => ({ center: [0, .72, 0], offset: [-1.42, 1.22, 3.04], minAspect: 1.43 }),
   locationView: (_, id) => ({
-    center: [.04, .79, .04], minAspect: 1.27,
-    offset: { cafe: [-1.8, 1.14, 3.94], garden: [-1.32, 1.29, 4.03], pool: [-2.73, 1.66, 3.37] }[id],
-  }),
+    pergola: { center: [0, 1.21, .58], offset: [-2.04, 2.44, 7.43], minAspect: 1.18 },
+    veranda: { center: [.04, .91, .04], offset: [-2.1, 1.23, 4.47], minAspect: 1.28 },
+    pool: { center: [.04, .84, .04], offset: [-2.73, 1.68, 3.89], minAspect: 1.23 },
+  })[id],
   shadow: { width: 4.7, depth: 1.84, y: -.008, z: 0 },
-  initialProgress: 0, initialTarget: 0, minDistance: 1.94, installedDistance: 2.71, installedLimit: 7.5,
+  initialProgress: 0, initialTarget: 0, minDistance: 1.94, installedDistance: 2.71, installedLimit: 11.2,
   finishes: [],
 });

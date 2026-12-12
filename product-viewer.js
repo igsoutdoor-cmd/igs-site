@@ -4,7 +4,7 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
-import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=atelier-20261212';
+import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=patio-20261212';
 
 export const viewerLabels = {
   lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
@@ -444,22 +444,24 @@ export function initViewer(section, {
     requestRender();
   }
 
+  // One temporary frame only: the live model retains its camera and pose.
+  function captureStill() {
+    dissolve?.cancel();
+    if (reducedMotion.matches || !canvas.animate || slide) return;
+    renderer.render(scene, camera);
+    const still = document.createElement('canvas');
+    still.width = canvas.width;
+    still.height = canvas.height;
+    still.className = 'viewer-dissolve';
+    still.setAttribute('aria-hidden', 'true');
+    still.getContext('2d').drawImage(canvas, 0, 0);
+    canvas.after(still);
+    return still;
+  }
+
   function changeLocation(id) {
     if (!renderer || (id === locationId && weatherId === picker.weather)) return;
-    dissolve?.cancel();
-    // Capture just one frame. The new scene remains fully interactive
-    // during the dissolve; no second WebGL context or persistent second scene.
-    let still;
-    if (!reducedMotion.matches && canvas.animate) {
-      renderer.render(scene, camera);
-      still = document.createElement('canvas');
-      still.width = canvas.width;
-      still.height = canvas.height;
-      still.className = 'viewer-dissolve';
-      still.setAttribute('aria-hidden', 'true');
-      still.getContext('2d').drawImage(canvas, 0, 0);
-      canvas.after(still);
-    }
+    const still = captureStill();
     const wasInstalled = Boolean(scenery);
     const reframe = activeModel.reframeLocation && id !== locationId;
     installLocation(id);
@@ -724,11 +726,21 @@ export function initViewer(section, {
   // Reconfigure an installed assembly without rebuilding its surroundings
   // or discarding the user's camera, chosen finish or current motor position.
   return {
-    refreshVariant() {
+    refreshVariant(toRight) {
       if (!renderer) return;
+      // A directional wipe keeps two sets of transparent panels from
+      // ghosting through one another. Never cover a moving motor.
+      const still = transition ? null : captureStill();
       updateDescription();
       pose();
       requestRender();
+      if (!still) return;
+      renderer.render(scene, camera);
+      dissolve = still.animate([
+        { clipPath: 'inset(0 0 0 0)' },
+        { clipPath: toRight ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)' },
+      ], { duration: 310, easing: 'cubic-bezier(.22,.76,.18,1)' });
+      dissolve.onfinish = dissolve.oncancel = () => still.remove();
     },
   };
 }
