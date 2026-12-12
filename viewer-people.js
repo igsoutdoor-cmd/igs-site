@@ -29,45 +29,60 @@ function form(rings, count = 16) {
   return geometry;
 }
 
+// CPU templates only. Baking reads these vertices without ever uploading
+// the originals or changing them when individual parts are transformed.
+const ball = new SphereGeometry(1, 12, 8);
+const cube = new RoundedBoxGeometry(1, 1, 1, 0, 0);
+
 function sculpt(target, material, draw) {
   const parts = [];
+  let vertexCount = 0, indexCount = 0;
   function add(shape, color, x = 0, y = 0, z = 0) {
     const mesh = new Mesh(shape, material);
     mesh.position.set(x, y, z);
     parts.push({ mesh, tint: material.color.clone().set(color) });
+    vertexCount += shape.attributes.position.count;
+    indexCount += shape.index?.count ?? shape.attributes.position.count;
     return mesh;
   }
   function oval(color, x, y, z, w, h, d) {
-    const mesh = add(new SphereGeometry(1, 12, 8), color, x, y, z);
+    const mesh = add(ball, color, x, y, z);
     mesh.scale.set(w, h, d);
     return mesh;
   }
   function box(color, x, y, z, w, h, d, r = 0) {
     if (r) return add(new RoundedBoxGeometry(w, h, d, 1, r), color, x, y, z);
-    const mesh = add(new RoundedBoxGeometry(1, 1, 1, 0, 0), color, x, y, z);
+    const mesh = add(cube, color, x, y, z);
     mesh.scale.set(w, h, d);
     return mesh;
   }
   draw(oval, box, (color, rings, x, y, z) => add(form(rings), color, x, y, z));
   const geometry = new PlaneGeometry();
   const Attribute = geometry.attributes.position.constructor;
-  const vertices = [], normals = [], colors = [], indices = [];
+  const vertices = new Attribute(vertexCount * 3, 3);
+  const normals = new Attribute(vertexCount * 3, 3);
+  const colors = new Attribute(vertexCount * 3, 3);
+  // A rigid part is at most a few thousand vertices, within 16-bit indices.
+  const indices = new geometry.index.constructor(indexCount, 1);
+  const scratch = new Vector3();
+  let offset = 0, cursor = 0;
   for (const { mesh, tint } of parts) {
     mesh.updateMatrix();
-    const shape = mesh.geometry.applyMatrix4(mesh.matrix);
+    const basis = mesh.normalMatrix.getNormalMatrix(mesh.matrix);
+    const shape = mesh.geometry;
     const { position, normal } = shape.attributes;
-    const offset = vertices.length / 3;
-    vertices.push(...position.array);
-    normals.push(...normal.array);
     for (let i = 0; i < position.count; i++) {
-      colors.push(tint.r, tint.g, tint.b);
-      if (!shape.index) indices.push(offset + i);
+      scratch.fromBufferAttribute(position, i).applyMatrix4(mesh.matrix).toArray(vertices.array, 3 * (offset + i));
+      scratch.fromBufferAttribute(normal, i).applyNormalMatrix(basis).toArray(normals.array, 3 * (offset + i));
+      colors.setXYZ(offset + i, tint.r, tint.g, tint.b);
+      if (!shape.index) indices.array[cursor++] = offset + i;
     }
-    if (shape.index) for (const index of shape.index.array) indices.push(offset + index);
+    if (shape.index) for (const index of shape.index.array) indices.array[cursor++] = offset + index;
+    offset += position.count;
   }
-  geometry.setAttribute('position', new Attribute(vertices, 3));
-  geometry.setAttribute('normal', new Attribute(normals, 3));
-  geometry.setAttribute('color', new Attribute(colors, 3));
+  geometry.setAttribute('position', vertices);
+  geometry.setAttribute('normal', normals);
+  geometry.setAttribute('color', colors);
   geometry.deleteAttribute('uv');
   geometry.setIndex(indices);
   const result = new Mesh(geometry, material);
@@ -96,9 +111,16 @@ export function figure(root, material, { x, z, yaw = 0, action, seat, second, we
   const head = group(torso, 0, .583, .015);
   const coat = cold || wet;
   const width = coat ? .025 : 0;
-  const limb = (parent, draw) => {
+  // Only share identical left/right meshes within this rig. Joints retain
+  // independent transforms and each location owns its own GPU resources.
+  const paired = new Map();
+  const limb = (parent, draw, pair) => {
     const node = group(parent);
-    sculpt(node, material, draw);
+    if (paired.has(pair)) node.add(paired.get(pair).clone());
+    else {
+      const mesh = sculpt(node, material, draw);
+      if (pair) paired.set(pair, mesh);
+    }
     return node;
   };
 
@@ -182,16 +204,16 @@ export function figure(root, material, { x, z, yaw = 0, action, seat, second, we
   const legs = swimming ? [] : [-1, 1].map(s => {
     const thigh = limb(rig, (oval, box, loft) => {
       loft(trousers, [[-.04, 0, 0], [0, .094, .093], [.138, .095, .087], [.32, .068, .079], [.416, .063, .065], [.43, 0, 0]]);
-    });
+    }, 'thigh');
     thigh.position.x = s * .088;
     const calf = limb(rig, (oval, box, loft) => {
       loft(trousers, [[-.01, .063, .071], [.084, .059, .074], [.287, .054, .058], [.39, .055, .055]]);
       oval(trousers, 0, 0, 0, .064, .068, .071);
-    });
+    }, 'calf');
     const shoe = limb(rig, (oval, box) => {
       box(cream, 0, -.04, .043, .117, .033, .255, .016);
       oval(second ? '#ebe4d3' : '#5a4a3b', 0, -.004, .043, .059, .057, .124);
-    });
+    }, 'shoe');
     return (step, stride) => {
       const swing = s * step;
       const height = rig.position.y;
@@ -216,7 +238,7 @@ export function figure(root, material, { x, z, yaw = 0, action, seat, second, we
       oval(shirt, 0, 0, 0, .073 + width, .069, .075);
       loft(shirt, [[0, .073 + width, .072], [.18, .063 + width, .067], [.209, .064 + width, .068], [.21, .021, .023]]);
       loft(coat ? shirt : skin, [[.17, .056 + width, .052 + width], [.296, .047 + width, .045 + width]]);
-    });
+    }, 'upperArm');
     const lower = limb(torso, (oval, box, loft) => {
       oval(coat ? shirt : skin, 0, 0, 0, .048 + width, .05 + width, .05 + width);
       loft(coat ? shirt : skin, [[0, .047 + width, .046 + width], [.06, .05 + width, .048 + width], [.251, .03 + width, .03 + width]]);

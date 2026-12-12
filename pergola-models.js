@@ -4,7 +4,8 @@ import {
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
 import { makeLightSpill } from './viewer-lights.js?v=terrace-20261212';
-import { makeZip } from './zip-models.js?v=locations-20261212';
+import { batch, texture } from './viewer-workshop.js?v=vista-20261212';
+import { makeZip } from './zip-models.js?v=vista-20261212';
 
 const DOUBLE_SIDE = 2; // THREE.DoubleSide is not exported by the shared viewer bundle.
 const width = 3.9;
@@ -64,7 +65,7 @@ export function paintPergolaFabric(context, canvasWidth, canvasHeight, base = '#
 }
 
 function profile(parent, material, size, position, radius = .004) {
-  const mesh = new Mesh(new RoundedBoxGeometry(...size, 2, radius), material);
+  const mesh = new Mesh(new RoundedBoxGeometry(...size, 1, radius), material);
   mesh.position.set(...position);
   parent.add(mesh);
   return mesh;
@@ -75,21 +76,23 @@ function buildSlats(group, trim, seal, diffuser) {
   const count = 19;
   const pitch = innerDepth / count;
   const slatY = height + .021;
+  // Build the moving profile once. Pins, seals and folded edges rotate
+  // together, but each blade still has its own pivot.
+  const blade = new Group();
+  const length = innerWidth - .074;
+  profile(blade, trim, [length, .035, pitch - .01], [0, 0, 0]);
+  profile(blade, trim, [length - .006, .009, .016], [0, .018, pitch / 2 - .015], .002);
+  profile(blade, seal, [length - .005, .007, .008], [0, .015, -pitch / 2 + .008], .002);
+  for (const sign of [-1, 1]) {
+    const pin = new Mesh(new CylinderGeometry(.009, .009, .034, 12), seal);
+    pin.rotation.z = Math.PI / 2;
+    pin.position.x = sign * (length / 2 + .017);
+    blade.add(pin);
+  }
+  batch(blade);
   for (let i = 0; i < count; i++) {
-    const pivot = new Group();
+    const pivot = blade.clone();
     pivot.position.set(0, slatY, rear + (i + .5) * pitch);
-    // Keep the rotating envelope (including the seal) inside one pitch.
-    // Only the two axle pins reach the bearing tracks at either end.
-    const length = innerWidth - .074;
-    profile(pivot, trim, [length, .035, pitch - .01], [0, 0, 0]);
-    profile(pivot, trim, [length - .006, .009, .016], [0, .018, pitch / 2 - .015], .002);
-    profile(pivot, seal, [length - .005, .007, .008], [0, .015, -pitch / 2 + .008], .002);
-    for (const sign of [-1, 1]) {
-      const pin = new Mesh(new CylinderGeometry(.009, .009, .034, 12), seal);
-      pin.rotation.z = Math.PI / 2;
-      pin.position.x = sign * (length / 2 + .017);
-      pivot.add(pin);
-    }
     if ([3, 9, 15].includes(i)) {
       profile(pivot, diffuser, [innerWidth - .075, .005, .014], [0, -.019, 0], .001);
     }
@@ -161,9 +164,12 @@ function buildCanopy(group, finish, diffuser, roofY) {
     folds.push(geometry);
   }
 
+  let lastOpenness;
   return {
     cloth,
     update(openness) {
+      if (openness === lastOpenness) return;
+      lastOpenness = openness;
       const span = (spread + (.52 - spread) * openness) / bays;
       // Solve the fold between carrier faces rather than stretching the
       // fabric or feeding it through a rail or its underside light strip.
@@ -206,6 +212,44 @@ function buildCanopy(group, finish, diffuser, roofY) {
   };
 }
 
+// A single atlas lets adjacent boards have different grain and stain
+// while keeping the whole studio deck in one draw call.
+function studioDeck() {
+  const grain = texture(512, 512, (ctx, w, h) => {
+    const stain = ctx.createLinearGradient(0, 0, w, 0);
+    for (const [at, color] of [[0, '#e0bd96'], [.34, '#c09974'], [.6, '#deb992'], [1, '#cca37a']]) {
+      stain.addColorStop(at, color);
+    }
+    ctx.fillStyle = stain;
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x++) {
+      const drift = Math.sin(x * .47) * 2 + Math.cos(x * .218) * 2;
+      ctx.strokeStyle = x % 3 ? '#71462324' : '#fff9d95e';
+      ctx.beginPath();
+      for (let y = 0; y <= h; y += 16) {
+        ctx.lineTo(x + drift * Math.sin(y * .013) + Math.sin(y * .03 + x * .13), y);
+      }
+      ctx.stroke();
+    }
+  });
+  grain.anisotropy = 4;
+  const decking = new MeshStandardMaterial({ map: grain, roughness: .79 });
+  const platform = new Group();
+  const plankWidth = (width + .58) / 18;
+  for (let i = 0; i < 18; i++) {
+    const plank = profile(platform, decking, [plankWidth - .008, .066, depth + .58],
+      [(i - 8.5) * plankWidth, -.034, 0], .003);
+    const { uv, position } = plank.geometry.attributes;
+    const offset = (i * .618) % .76;
+    for (let j = 0; j < uv.count; j++) {
+      uv.setXY(j, offset + .12 + position.getX(j) * .85,
+        .5 + position.getZ(j) / (depth + .58) * (i % 2 ? 1 : -1));
+    }
+  }
+  batch(platform);
+  return platform;
+}
+
 export function makePergola(kind) {
   const group = new Group();
   const tent = kind === 'tent';
@@ -216,21 +260,15 @@ export function makePergola(kind) {
   const seal = new MeshStandardMaterial({ color: '#292b2a', roughness: .88 });
   const diffuser = new MeshStandardMaterial({ color: '#a4a39d', roughness: .42, emissive: '#ffbf78', emissiveIntensity: 0 });
   const steel = new MeshStandardMaterial({ color: '#858780', metalness: .68, roughness: .43 });
-  const decking = new MeshStandardMaterial({ color: '#af9e86', roughness: .89 });
-
-  const platform = new Group();
-  group.add(platform);
-  for (let i = 0; i < 18; i++) {
-    const plankWidth = (width + .58) / 18;
-    profile(platform, decking, [plankWidth - .008, .066, depth + .58],
-      [(i - 8.5) * plankWidth, -.034, 0], .003);
-  }
 
   for (const x of [-width / 2, width / 2]) {
     for (const z of [-depth / 2, depth / 2]) {
       const postHeight = roofY(z) - beam / 2 + .017;
       profile(group, finish, [post, postHeight, post], [x, postHeight / 2, z]);
       profile(group, trim, [.22, .018, .22], [x, .009, z]);
+      profile(group, finish, [.163, .034, .163], [x, .034, z], .003);
+      // Recessed outside joint where the post meets the perimeter beam.
+      profile(group, trim, [.147, .009, .147], [x, postHeight - .026, z], .001);
       for (const dx of [-.086, .086]) {
         const bolt = new Mesh(new CylinderGeometry(.008, .008, .007, 6), steel);
         bolt.position.set(x + dx, .02, z + dx);
@@ -249,6 +287,8 @@ export function makePergola(kind) {
   for (const z of [-depth / 2, depth / 2]) {
     const y = roofY(z);
     profile(group, finish, [width + post, beam, post], [0, y, z]);
+    profile(group, trim, [width + post - .012, .009, .005],
+      [0, y + .083, z + Math.sign(z) * post / 2], .001);
     profile(group, trim, [innerWidth, .03, .035], [0, y - .078, z - Math.sign(z) * .071]);
     if (!tent) profile(group, diffuser, [innerWidth, .01, .014],
       [0, y - beam / 2 + .003, z + Math.sign(z) * (post / 2 - .005)], .001);
@@ -257,6 +297,9 @@ export function makePergola(kind) {
     profile(group, trim, [innerWidth, .045, .54], [0, roofY(rear + .25) + .095, rear + .22]);
   }
 
+  batch(group);
+  const platform = studioDeck();
+  group.add(platform);
   const canopy = tent ? buildCanopy(group, finish, diffuser, roofY) : null;
   const update = canopy ? canopy.update : buildSlats(group, trim, seal, diffuser);
   const fill = new DirectionalLight('#ffc78d', 0);

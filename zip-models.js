@@ -3,6 +3,8 @@ import {
   PlaneGeometry, RepeatWrapping, RoundedBoxGeometry, SRGBColorSpace,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
+import { batch } from './viewer-workshop.js?v=vista-20261212';
+
 const opening = 3.5;
 const guideWidth = 0.04;
 const guideDepth = 0.05;
@@ -13,7 +15,7 @@ const top = 2.4;
 const front = 1.43;
 
 function addProfile(group, material, size, position, radius = 0.0025) {
-  const mesh = new Mesh(new RoundedBoxGeometry(...size, 2, radius), material);
+  const mesh = new Mesh(new RoundedBoxGeometry(...size, 1, radius), material);
   mesh.position.set(...position);
   group.add(mesh);
   return mesh;
@@ -23,17 +25,25 @@ function makeWeave() {
   const tile = document.createElement('canvas');
   tile.width = tile.height = 32;
   const context = tile.getContext('2d');
-  context.fillStyle = '#e7e7e7';
-  context.fillRect(0, 0, 32, 32);
-  for (let row = 0; row < 2; row++) {
-    for (let column = 0; column < 2; column++) {
-      const x = column * 16;
-      const y = row * 16;
-      context.fillStyle = (row + column) % 2 ? '#fafafa' : '#cdcdcd';
-      context.fillRect(x, y + 2, 16, 12);
-      context.fillStyle = '#acacac';
-      context.fillRect(x + 13, y, 2, 16);
-      context.clearRect(x + 14, y + 14, 2, 2);
+  // Each warp thread passes over one weft and under the next.
+  const thread = context.createLinearGradient(0, 0, 0, 14);
+  for (const [at, color] of [[0, '#ababab'], [.35, '#ffffff'], [.7, '#ececec'], [1, '#a6a6a6']]) {
+    thread.addColorStop(at, color);
+  }
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      context.save();
+      context.translate(i * 16, j * 16);
+      if (i !== j) {
+        context.translate(16, 0);
+        context.rotate(Math.PI / 2);
+      }
+      context.fillStyle = '#bbb';
+      context.fillRect(1, 0, 14, 16);
+      context.translate(0, 1);
+      context.fillStyle = thread;
+      context.fillRect(0, 0, 16, 14);
+      context.restore();
     }
   }
   const texture = new CanvasTexture(tile);
@@ -100,15 +110,30 @@ export function makeZip(kind) {
     }
   }
 
+  // Keep the moving rail and the two faces out of the fixed assembly.
+  batch(group);
   const weave = makeWeave();
   const screen = new Group();
-  const fabricGeometry = new PlaneGeometry(opening - .002, 1);
+  const fabricGeometry = new PlaneGeometry(opening - .002, 1, 6);
+  const { position, uv } = fabricGeometry.attributes;
+  const tint = new Float32Array(position.count * 3);
+  // Narrow dark selvedge under each guide, then a soft shadow on the mesh.
+  const half = (opening - .002) / 2;
+  for (let i = 0; i < position.count; i++) {
+    const col = i % 7;
+    const edge = Math.min(col, 6 - col);
+    const x = Math.sign(col - 3) * (half - [0, .014, .046, half][edge]);
+    position.setX(i, x);
+    uv.setX(i, .5 + x / (2 * half));
+    tint.fill([.4, .7, 1, 1][edge], i * 3, i * 3 + 3);
+  }
+  fabricGeometry.setAttribute('color', new position.constructor(tint, 3));
   const exterior = new MeshStandardMaterial({
-    map: weave, bumpMap: weave, bumpScale: .00045, roughness: .94,
+    map: weave, vertexColors: true, bumpMap: weave, bumpScale: .00045, roughness: .94,
     transparent: true, opacity: .97, depthWrite: false,
   });
   const interior = new MeshStandardMaterial({
-    map: weave, roughness: 0.97, transparent: true, opacity: 0.73, depthWrite: false,
+    map: weave, vertexColors: true, roughness: 0.97, transparent: true, opacity: 0.73, depthWrite: false,
   });
   const insideFace = new Mesh(fabricGeometry, interior);
   insideFace.rotation.y = Math.PI;
@@ -117,8 +142,12 @@ export function makeZip(kind) {
   group.add(screen);
   const rail = new Group();
   addProfile(rail, finish, [opening - .003, railHeight, railDepth], [0, 0, 0]);
-  addProfile(rail, trim, [opening - .004, 0.008, 0.004], [0, -0.016, railDepth / 2]);
+  for (const side of [-1, 1]) {
+    addProfile(rail, trim, [opening - .004, .008, .004], [0, -.016, side * railDepth / 2]);
+    addProfile(rail, gasket, [opening - .008, .004, .007], [0, railHeight / 2, side * .004], .001);
+  }
   addProfile(rail, gasket, [opening - .004, 0.008, 0.022], [0, -railHeight / 2 - .004, 0]);
+  batch(rail);
   group.add(rail);
 
   function update(progress) {

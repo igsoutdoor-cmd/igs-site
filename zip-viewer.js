@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=district-20261212';
-import { makeZip } from './zip-models.js?v=locations-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { makeZip } from './zip-models.js?v=vista-20261212';
 
 const price = ['85 000 ₸/м²', '85 000 ₸/м²', '85,000 ₸/m²'];
 
@@ -67,7 +67,7 @@ if (section) initViewer(section, {
   makeModel: makeZip,
   view: kind => kind === 'pergola'
     ? { center: [0, 1.29, 0.08], offset: [3.86, 2.7, 6.89], minAspect: 1.16 }
-    : { center: [0, 1.24, 1.43], offset: [2.15, 1.28, 5.25], minAspect: 1.16 },
+    : { center: [.12, 1.18, 1.43], offset: [2.15, 1.28, 5.25], minAspect: 1.16 },
   shadow: { width: 6.2, depth: 4.9, y: -0.021, z: 0.58 },
   initialProgress: 0.76,
   preserveMotion: true,

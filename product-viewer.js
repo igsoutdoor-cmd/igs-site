@@ -4,7 +4,7 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
-import { installedView, locationPicker, makeLocation } from './viewer-locations.js?v=patio-20261212';
+import { installedView, locationPicker, makeLocation, prepareBackdrop } from './viewer-locations.js?v=vista-20261212';
 
 export const viewerLabels = {
   lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
@@ -13,6 +13,8 @@ export const viewerLabels = {
   eyebrow: ['Конструкция в деталях', 'Құрылымның бөлшектері', 'Construction details'],
   controls: ['Перетащите, чтобы повернуть', 'Бұру үшін сүйреңіз', 'Drag to rotate'],
   screen: ['3D-модель. Стрелки поворачивают модель, плюс и минус меняют масштаб.', '3D модель. Көрсеткілер модельді бұрады, плюс пен минус масштабты өзгертеді.', '3D model. Use the arrow keys to rotate, plus and minus to zoom.'],
+  expand: ['Развернуть на весь экран', 'Толық экранға шығару', 'Expand view'],
+  collapse: ['Свернуть', 'Кішірейту', 'Exit full screen'],
   reset: ['Вернуть исходный ракурс', 'Бастапқы көрініске оралу', 'Reset view'],
   zoomIn: ['Приблизить', 'Жақындату', 'Zoom in'],
   zoomOut: ['Отдалить', 'Алыстату', 'Zoom out'],
@@ -108,10 +110,30 @@ export function initViewer(section, {
   }));
   const selections = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Keep gallery decoders and downloads out of the 3D view. An explicit
+  // pause by the visitor survives scrolling away and returning.
+  for (const clip of document.querySelectorAll('video[data-auto-loop]')) {
+    if (reducedMotion.matches) continue;
+    clip.controls = clip.dataset.autoLoop === 'controls';
+    let resume = true;
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && !clip.paused) {
+        clip.pause();
+        resume = true;
+      } else if (entry.isIntersecting && resume) {
+        resume = false;
+        clip.play().catch(error => {
+          if (error.name !== 'AbortError') clip.controls = true;
+        });
+      }
+    }).observe(clip);
+  }
   const stackedViewer = matchMedia('(max-width: 900px)');
   let index = 0;
   let requestedIndex = 0;
-  let slide;
+  let departure;
+  let arrival;
+  let prepareFrame;
   let renderer;
   let activeModel;
   let progress = initialProgress;
@@ -131,7 +153,9 @@ export function initViewer(section, {
   let lastTick = 0;
   let shadowTime = 0;
   let wakeup;
+  let warmup;
   let inView = false;
+  let explored = false;
   let picker;
   let dissolve;
   let pixelRatio = 1;
@@ -175,6 +199,40 @@ export function initViewer(section, {
   canvas.setAttribute('aria-label', t(labels.screen));
   section.querySelector('.awning-model-tabs')?.setAttribute('aria-label', t(labels.modelList));
 
+  // The same canvas moves into a native modal so orbit, zoom and the motor
+  // survive expansion on mobile browsers without the Fullscreen API.
+  const expand = document.createElement('button');
+  expand.type = 'button';
+  expand.className = 'viewer-expand';
+  const immersive = document.createElement('dialog');
+  immersive.className = 'viewer-immersive';
+  immersive.setAttribute('aria-label', t(labels.heading));
+  const grid = stage.parentNode;
+  function describeExpansion() {
+    expand.replaceChildren(icon(immersive.open
+      ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6'
+      : 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5'));
+    expand.title = t(immersive.open ? labels.collapse : labels.expand);
+    expand.setAttribute('aria-label', expand.title);
+  }
+  describeExpansion();
+  if (typeof immersive.showModal === 'function') {
+    section.append(immersive);
+    stage.append(expand);
+    expand.onclick = () => {
+      if (immersive.open) return immersive.close();
+      immersive.append(stage);
+      immersive.showModal();
+      describeExpansion();
+      expand.focus({ preventScroll: true });
+    };
+    immersive.onclose = () => {
+      grid.prepend(stage);
+      describeExpansion();
+      expand.focus({ preventScroll: true });
+    };
+  }
+
   const scene = new Scene();
   const skyLight = new HemisphereLight(0xfffaf2, 0x93928b, 1.55);
   scene.add(skyLight);
@@ -195,6 +253,10 @@ export function initViewer(section, {
   scene.add(key, fill, rim);
   const camera = new PerspectiveCamera(37, 1, 0.1, 50);
   const cache = new Map();
+  const locations = new Map();
+  // Count the displayed environment against the budget. The studio has
+  // no scenery, and never needs to evict a terrace to make room for itself.
+  const locationLimit = smallGpu ? 2 : 3;
 
   function updateDescription() {
     const selected = models[index];
@@ -246,10 +308,20 @@ export function initViewer(section, {
     const finish = selectedFinish(picker);
     element.open = false;
     element.hidden = !finish;
-    choicesElement.replaceChildren();
     if (!finish) return;
     const { groups, profile, title, value, showCode = true } = finish;
     element.querySelector('.awning-finish-label').textContent = t(title);
+    // The awnings have independent selections but share the same large
+    // fabric catalogue. Reuse its swatches and radio inputs on tab changes.
+    if (picker.groups?.length === groups.length
+      && groups.every(([, choices], i) => choices === picker.groups[i][1])) {
+      picker.radios.get(value).checked = true;
+      applyFinish(picker);
+      return;
+    }
+    picker.groups = groups;
+    picker.radios = new Map();
+    choicesElement.replaceChildren();
     for (const [legendText, choices] of groups) {
       const fieldset = document.createElement('fieldset');
       const legend = document.createElement('legend');
@@ -264,6 +336,7 @@ export function initViewer(section, {
         radio.name = `${section.id}-finish-${index}`;
         radio.value = code;
         radio.checked = value === code;
+        picker.radios.set(code, radio);
         radio.setAttribute('aria-label', formatFinish(code, name, profile, showCode));
         label.title = radio.getAttribute('aria-label');
         sample.className = 'awning-finish-swatch';
@@ -281,11 +354,18 @@ export function initViewer(section, {
     // On phones the controls sit below the stage. Keep the open palette
     // and product in view together, rather than making users scroll back.
     picker.element.addEventListener('toggle', () => {
-      if (!picker.element.open || !scenery || !stackedViewer.matches) return;
+      if (!picker.element.open) return;
       for (const other of pickers) if (other !== picker) other.element.open = false;
+      if (!stackedViewer.matches) {
+        const container = info.parentElement;
+        const delta = picker.element.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
+        if (delta > 0) container.scrollTop += delta + 10;
+        return;
+      }
       const lower = picker.element.getBoundingClientRect().bottom - innerHeight + 12;
-      const upper = stage.getBoundingClientRect().top - 68;
-      const top = Math.max(lower, Math.min(0, upper));
+      const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-header-height')) || 82;
+      const upper = stage.getBoundingClientRect().top - header;
+      const top = Math.min(Math.max(0, lower), Math.max(0, upper));
       if (Math.abs(top) > 1) window.scrollBy({ top, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
     });
     picker.element.addEventListener('change', event => {
@@ -306,7 +386,7 @@ export function initViewer(section, {
 
   function ambient(now) {
     clearTimeout(wakeup);
-    if (!scenery || document.hidden || !inView) {
+    if (!scenery || document.hidden || !inView || departure) {
       lastTick = 0;
       return;
     }
@@ -364,17 +444,26 @@ export function initViewer(section, {
       }
     }
     renderer.render(scene, camera);
+    if (arrival?.playState === 'paused') arrival.play();
+  }
+
+  // Keep the product framed on a portrait screen without backing the
+  // camera through the environment or beyond the orbit distance limit.
+  function fitView() {
+    const { minAspect = 1.19 } = productView();
+    const scale = Math.max(1, minAspect / Math.max(.86, camera.aspect));
+    camera.zoom = Math.min(1, camera.aspect / .86);
+    camera.updateProjectionMatrix();
+    return scale;
   }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
     camera.aspect = width / height;
-    const { minAspect = 1.19 } = productView();
-    const scale = Math.max(1, minAspect / camera.aspect);
+    const scale = fitView();
     camera.position.sub(controls.target).multiplyScalar(scale / fittedScale).add(controls.target);
     fittedScale = scale;
-    camera.updateProjectionMatrix();
     // Supersample low-DPI displays too, without an unbounded 4K allocation.
     const pixelBudget = smallGpu ? 1350000 : 2550000;
     pixelRatio = Math.min(Math.max(1.35, devicePixelRatio), 2.5, Math.sqrt(pixelBudget / (width * height)));
@@ -384,20 +473,47 @@ export function initViewer(section, {
   }
 
   function resetView() {
-    const { center, offset, minAspect = 1.19 } = productView();
+    const { center, offset } = productView();
     // Flush orbit inertia before resetting or switching mounting modes.
     controls.enableDamping = false;
     controls.update();
     controls.enableDamping = !reducedMotion.matches;
     controls.target.set(...center);
-    fittedScale = Math.max(1, minAspect / camera.aspect);
+    fittedScale = fitView();
     camera.position.copy(controls.target).add(new Vector3(...offset).multiplyScalar(fittedScale));
     controls.update();
     requestRender();
   }
 
+  function getLocation(id, prepare = false) {
+    const { kind } = models[index];
+    const key = [kind, id, picker.weather].join('/');
+    let entry = locations.get(key);
+    if (entry) locations.delete(key);
+    else {
+      // Never release the visible scene while the next one is being
+      // prepared. Evicted meshes and texture maps leave the GPU as well.
+      if (locations.size >= locationLimit) {
+        for (const [name, candidate] of locations) {
+          if (candidate === scenery) continue;
+          locations.delete(name);
+          candidate.dispose();
+          break;
+        }
+      }
+      entry = makeLocation(kind, id, requestRender, picker.weather, activeModel);
+      // Start parallel shader linking during the exit animation. Only
+      // compile newly built scenes, and never wait for a GPU readback.
+      if (prepare && renderer.extensions.has('KHR_parallel_shader_compile')) {
+        renderer.compile(entry.group, camera, scene);
+      }
+    }
+    locations.set(key, entry);
+    return entry;
+  }
+
   function installLocation(id) {
-    scenery?.dispose();
+    scenery?.group.removeFromParent();
     scenery = null;
     locationId = id;
     weatherId = picker.weather;
@@ -405,7 +521,7 @@ export function initViewer(section, {
     clearTimeout(wakeup);
     const installed = id !== 'studio';
     if (installed) {
-      scenery = makeLocation(models[index].kind, id, requestRender, weatherId, activeModel);
+      scenery = getLocation(id);
       scenery.animate(reducedMotion.matches ? 5 : 0, camera, progress, zipAmount);
       scene.add(scenery.group);
     }
@@ -419,6 +535,7 @@ export function initViewer(section, {
     }
     if (lightAction) updateLighting();
     stage.classList.toggle('is-installed', installed);
+    stage.classList.toggle('is-dusk', weatherId === 'night');
     const night = weatherId === 'night';
     const overcast = weatherId === 'rain' || weatherId === 'snow';
     skyLight.color.set(night ? '#99b7ef' : overcast ? '#d8e2f3' : '#fffaf2');
@@ -447,7 +564,7 @@ export function initViewer(section, {
   // One temporary frame only: the live model retains its camera and pose.
   function captureStill() {
     dissolve?.cancel();
-    if (reducedMotion.matches || !canvas.animate || slide) return;
+    if (reducedMotion.matches || !canvas.animate || departure || arrival) return;
     renderer.render(scene, camera);
     const still = document.createElement('canvas');
     still.width = canvas.width;
@@ -459,21 +576,69 @@ export function initViewer(section, {
     return still;
   }
 
-  function changeLocation(id) {
-    if (!renderer || (id === locationId && weatherId === picker.weather)) return;
-    const still = captureStill();
-    const wasInstalled = Boolean(scenery);
-    const reframe = activeModel.reframeLocation && id !== locationId;
-    installLocation(id);
-    if (reframe || wasInstalled !== Boolean(scenery)) resetView();
-    renderer.render(scene, camera);
-    if (still) {
-      dissolve = still.animate([
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(1.055)' },
-      ], { duration: 460, easing: 'cubic-bezier(.22,.65,.27,1)' });
-      dissolve.onfinish = dissolve.oncancel = () => still.remove();
+  function applySelection() {
+    stage.classList.toggle('is-dusk', picker?.weather === 'night');
+    if (index !== requestedIndex) {
+      // sync() keeps a compatible location, or picks the first one that
+      // can accommodate the new mounting type.
+      showModel(requestedIndex);
+    } else if (renderer && (picker.id !== locationId || picker.weather !== weatherId)) {
+      const reframe = activeModel.reframeLocation && picker.id !== locationId;
+      const wasInstalled = Boolean(scenery);
+      installLocation(picker.id);
+      if (reframe || wasInstalled !== Boolean(scenery)) resetView();
     }
+    requestRender();
+  }
+
+  // Pull the old assembly back, then settle into the new view. The browser
+  // animates the existing canvas while JS builds the next environment. No
+  // synchronous WebGL readback, extra screenshot canvas or duplicate render.
+  function changeLocation() {
+    if (!renderer || reducedMotion.matches || !canvas.animate) {
+      cancelAnimationFrame(prepareFrame);
+      departure?.cancel();
+      arrival?.cancel();
+      departure = arrival = null;
+      applySelection();
+      return;
+    }
+    if (departure || (index === requestedIndex && picker.id === locationId && weatherId === picker.weather)) return;
+    dissolve?.cancel();
+    const from = getComputedStyle(canvas);
+    // A dark backing avoids a bright flash between two night views.
+    stage.classList.toggle('is-dusk', weatherId === 'night' || picker.weather === 'night');
+    const outgoing = canvas.animate([
+      { transform: from.transform, opacity: from.opacity },
+      { transform: 'translateY(2%) scale(.86)', opacity: .2 },
+    ], { duration: 155, easing: 'cubic-bezier(.42,0,.8,.55)', fill: 'forwards' });
+    arrival?.cancel();
+    arrival = null;
+    departure = outgoing;
+    clearTimeout(wakeup);
+    // Let the compositor start first. Rapid changes use the latest picker
+    // values both here and at handoff, never a queue of outdated requests.
+    prepareFrame = requestAnimationFrame(() => {
+      prepareFrame = requestAnimationFrame(() => {
+        if (index === requestedIndex && picker.id !== 'studio') getLocation(picker.id, true);
+      });
+    });
+    outgoing.onfinish = () => {
+      if (departure !== outgoing) return;
+      cancelAnimationFrame(prepareFrame);
+      outgoing.cancel();
+      departure = null;
+      applySelection();
+      const incoming = canvas.animate([
+        { transform: 'scale(1.12) translateY(-1.5%)', opacity: .25 },
+        { transform: 'scale(1)', opacity: 1 },
+      ], { duration: 295, easing: 'cubic-bezier(.16,.8,.25,1)' });
+      // Start on the first frame containing the new location, even if
+      // geometry creation or shader compilation took longer than expected.
+      incoming.pause();
+      arrival = incoming;
+      incoming.onfinish = () => { if (arrival === incoming) arrival = null; };
+    };
   }
 
   function showModel(next) {
@@ -507,36 +672,7 @@ export function initViewer(section, {
 
   function select(next) {
     requestedIndex = (next + models.length) % models.length;
-    if (!renderer || reducedMotion.matches || typeof canvas.animate !== 'function') {
-      slide?.cancel();
-      slide = null;
-      if (index !== requestedIndex) showModel(requestedIndex);
-      return;
-    }
-    if (slide || index === requestedIndex) return;
-    dissolve?.cancel();
-
-    const direction = Math.sign(requestedIndex - index);
-    slide = canvas.animate([
-      { transform: 'translateX(0)', opacity: 1 },
-      { transform: `translateX(${-direction * 18}%)`, opacity: 0 }
-    ], { duration: 125, easing: 'cubic-bezier(.55, 0, .9, .55)', fill: 'forwards' });
-    slide.onfinish = () => {
-      const entryDirection = Math.sign(requestedIndex - index) || -direction;
-      if (index !== requestedIndex) {
-        showModel(requestedIndex);
-        renderer.render(scene, camera);
-      }
-      slide.cancel();
-      slide = canvas.animate([
-        { transform: `translateX(${entryDirection * 18}%)`, opacity: 0 },
-        { transform: 'translateX(0)', opacity: 1 }
-      ], { duration: 210, easing: 'cubic-bezier(.16, 1, .3, 1)' });
-      slide.onfinish = () => {
-        slide = null;
-        select(requestedIndex);
-      };
-    };
+    changeLocation();
   }
 
   function updateLighting() {
@@ -552,7 +688,7 @@ export function initViewer(section, {
   function describeScreen() {
     const label = t(zipTarget ? labels.zipUp : labels.zipDown);
     zipAction.title = label.replace('\n', ' ');
-    zipAction.querySelector('span').textContent = stackedViewer.matches ? 'ZIP' : label;
+    zipAction.querySelector('span').textContent = 'ZIP';
     zipArrow.firstElementChild.setAttribute('d', zipTarget
       ? 'M12 21V3M3 12L12 3L21 12' : 'M12 3V21M3 12L12 21L21 12');
     zipAction.setAttribute('aria-label', zipAction.title);
@@ -612,6 +748,8 @@ export function initViewer(section, {
   function showFallback() {
     dissolve?.cancel();
     clearTimeout(wakeup);
+    if (immersive.open) immersive.close();
+    expand.hidden = true;
     picker?.hide();
     canvas.hidden = true;
     delete section.dataset.ready;
@@ -641,13 +779,17 @@ export function initViewer(section, {
   controls.maxDistance = 16;
   controls.zoomSpeed = 0.65;
   controls.addEventListener('change', requestRender);
+  controls.addEventListener('start', () => {
+    explored = true;
+    hint.hidden = true;
+  });
   reducedMotion.addEventListener('change', () => {
     controls.enableDamping = !reducedMotion.matches;
     requestRender();
     if (!reducedMotion.matches || !renderer) return;
     dissolve?.cancel();
     if (zipMotion) settleScreen();
-    if (slide) select(requestedIndex);
+    if (departure || arrival) changeLocation();
     if (transition) {
       transition = null;
       progress = target;
@@ -686,9 +828,24 @@ export function initViewer(section, {
     select(requestedIndex);
     showFallback();
   });
+  // Spend an idle slot on the first suggested scene only if the visitor
+  // pauses in the studio. Never enqueue all locations or block first paint.
+  function warmFirstLocation() {
+    if (!window.requestIdleCallback || locations.size || navigator.connection?.saveData) return;
+    window.requestIdleCallback(deadline => {
+      if (deadline.timeRemaining() < 30 || !inView || !renderer || document.hidden
+        || frame || departure || arrival || transition || locations.size || picker.id !== 'studio') return;
+      getLocation(picker.first, true);
+    });
+  }
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
-    if (inView) requestRender();
+    clearTimeout(warmup);
+    if (inView) {
+      prepareBackdrop();
+      warmup = setTimeout(warmFirstLocation, 850);
+      requestRender();
+    }
     else { clearTimeout(wakeup); lastTick = 0; }
   }).observe(stage);
   document.addEventListener('visibilitychange', () => {
@@ -706,14 +863,8 @@ export function initViewer(section, {
     if (pickers.some(({ element }) => element.contains(focusedElement))) {
       focusedElement.focus({ preventScroll: true });
     }
-    const destination = stackedViewer.matches ? viewActions : info;
-    if (modelActions.parentElement !== destination) {
-      const focused = modelActions.contains(focusedElement);
-      if (stackedViewer.matches) destination.prepend(modelActions);
-      else destination.append(modelActions);
-      if (focused) focusedElement.focus({ preventScroll: true });
-    }
-    hint.hidden = stackedViewer.matches;
+    if (modelActions.parentElement !== viewActions) viewActions.prepend(modelActions);
+    hint.hidden = stackedViewer.matches || explored;
   }
   stackedViewer.addEventListener('change', placeControls);
   placeControls();

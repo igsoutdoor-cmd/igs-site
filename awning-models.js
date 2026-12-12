@@ -4,6 +4,7 @@ import {
   Shape, SphereGeometry, SRGBColorSpace, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 import { makeLightSpill } from './viewer-lights.js?v=terrace-20261212';
+import { batch } from './viewer-workshop.js?v=vista-20261212';
 import { stripedFabrics } from './awning-fabrics.js';
 
 const up = new Vector3(0, 1, 0);
@@ -23,7 +24,7 @@ function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
 }
 
 function profile(parent, width, height, depth, radius, material, ...position) {
-  return mesh(parent, new RoundedBoxGeometry(width, height, depth, 2, radius), material, ...position);
+  return mesh(parent, new RoundedBoxGeometry(width, height, depth, radius < .008 ? 1 : 2, radius), material, ...position);
 }
 
 function roller(parent, width, radius, material, ...position) {
@@ -113,28 +114,55 @@ function fabricMaterial(initialBands, width, depth) {
   relief.wrapS = relief.wrapT = RepeatWrapping;
   relief.repeat.set(width * 17, depth * 17);
   setBands(initialBands);
-  return { map, setBands, material: new MeshStandardMaterial({ map, bumpMap: relief, bumpScale: .001, roughness: 0.88, side: 2 }) };
+  return { map, setBands, material: new MeshStandardMaterial({ map, bumpMap: relief, bumpScale: .001, roughness: .88, vertexColors: true, side: 2 }) };
 }
 
 function sheet(parent, width, material, reach, bottom = false) {
-  const columns = bottom ? 120 : 4;
-  const rows = bottom ? 2 : 24;
+  const valanceRows = [1, .96, .94, .63, .31, 0];
+  const columns = bottom ? 120 : 24;
+  const rows = bottom ? valanceRows.length - 1 : 24;
   const geometry = new PlaneGeometry(width, 1, columns, rows);
   const panel = mesh(parent, geometry, material);
   const vertices = geometry.attributes.position;
+  // Bound edges belong to the cloth so the hem follows the print and
+  // scallops exactly, including on the underside, with no extra mesh.
+  const colors = new Float32Array(vertices.count * 3);
+  const tension = new Float32Array(columns + 1);
+  const hem = new Float32Array(columns + 1);
+  for (let col = 0; col <= columns; col++) {
+    const edge = Math.min(col, columns - col);
+    const offset = edge < 2 ? edge * .012 : .018 + (width - .036) * (edge - 2) / (columns - 4);
+    const x = Math.sign(col - columns / 2) * (width / 2 - offset);
+    tension[col] = .01 + .009 * Math.cos(x / width * Math.PI) ** 2;
+    hem[col] = .024 * Math.cos(x / width * Math.PI * 20);
+    for (let row = 0; row <= rows; row++) {
+      const index = row * (columns + 1) + col;
+      vertices.setX(index, x);
+      geometry.attributes.uv.setX(index, .5 + x / width);
+      const binding = bottom ? Math.min(edge, row) : edge;
+      const shade = binding === 1 ? .67 : binding === 0 ? 1.12 : 1;
+      colors.fill(shade, 3 * index, 3 * index + 3);
+    }
+  }
+  geometry.setAttribute('color', new vertices.constructor(colors, 3));
   panel.frustumCulled = false;
   return (rearY, rearZ, frontY, frontZ) => {
     const span = Math.hypot(frontY - rearY, frontZ - rearZ);
     panel.visible = span > .0001;
     if (!panel.visible) return;
-    for (let index = 0; index < vertices.count; index += 1) {
-      const x = vertices.getX(index);
-      const fraction = 1 - Math.floor(index / (columns + 1)) / rows;
-      // Anchor the print to the nose, feeding material off the rear axle.
-      geometry.attributes.uv.setY(index, (1 - fraction) * span / reach);
-      const sag = bottom ? Math.cos(x / width * Math.PI * 20) * fraction * 0.024
-        : Math.sin(fraction * Math.PI) ** 2 * .017 * Math.min(1, frontZ - rearZ);
-      vertices.setXYZ(index, x, rearY + (frontY - rearY) * fraction - sag, rearZ + (frontZ - rearZ) * fraction);
+    for (let row = 0; row <= rows; row++) {
+      const f = bottom ? valanceRows[row] : 1 - row / rows;
+      const deflection = Math.sin(f * Math.PI) ** 2 * Math.min(1, frontZ - rearZ);
+      const y = rearY + (frontY - rearY) * f;
+      const z = rearZ + (frontZ - rearZ) * f;
+      for (let col = 0; col <= columns; col++) {
+        const index = row * (columns + 1) + col;
+        // Anchor the print to the nose and continue it down the valance.
+        const length = bottom ? -f * (span + hem[col]) : (1 - f) * span;
+        geometry.attributes.uv.setY(index, length / reach);
+        vertices.setY(index, y - (bottom ? hem[col] * f : deflection * tension[col]));
+        vertices.setZ(index, z);
+      }
     }
     geometry.attributes.uv.needsUpdate = vertices.needsUpdate = true;
     geometry.computeVertexNormals();
@@ -273,9 +301,9 @@ export function makeAwning(kind) {
   } else {
     const rollMaterial = new MeshStandardMaterial({ map: fabric.map, roughness: 0.88 });
     roll = roller(group, width - 0.11, 0.085, rollMaterial, 0, y, -0.066);
-    // Cylinder UVs run along the axle on V, while the cloth's stripes run across U.
+    // After rotating the axle its +Y points left. Match asymmetric patterns to the sheet.
     const uv = roll.geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getY(i), uv.getX(i));
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, 1 - uv.getY(i), uv.getX(i) * (2 * Math.PI * .085 / reach));
     for (const sign of [-1, 1]) {
       const x = sign * (width / 2 - 0.013);
       const cap = windowAwning ? 0.097 : 0.06;
@@ -299,6 +327,8 @@ export function makeAwning(kind) {
     profile(group, width - .71, .016, .04, .004, trim, 0, line, -.11);
     profile(group, width - .79, .008, .035, .003, diffuser, 0, line - .009, -.107);
   }
+  // The roller has its own material and stays independent of the fixed mounts.
+  batch(group);
   const front = new Group();
   group.add(front);
   if (cassette) {
@@ -313,12 +343,16 @@ export function makeAwning(kind) {
     roller(front, width, radius, finish);
     profile(front, width - 0.08, 0.008, 0.011, 0.003, trim, 0, -0.014, radius - 0.002);
   }
+  batch(front);
   const cloth = sheet(group, width - 0.11, fabric.material, reach);
   const valance = !cassette && !windowAwning ? sheet(group, width - 0.11, fabric.material, reach, true) : null;
   const updateArms = windowAwning ? dropdownArms(group, width, finish, steel, reach)
     : foldingArms(group, width, finish, trim, steel, reach, light);
 
+  let lastAmount;
   function update(amount) {
+    if (amount === lastAmount) return;
+    lastAmount = amount;
     let z;
     let frontY;
     if (windowAwning) {

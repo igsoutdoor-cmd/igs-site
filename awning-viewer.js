@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=district-20261212';
-import { makeAwning } from './awning-models.js?v=terrace-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { makeAwning } from './awning-models.js?v=vista-20261212';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
 
@@ -76,7 +76,7 @@ if (section) initViewer(section, {
   makeModel: makeAwning,
   view: kind => kind === 'window'
     ? { center: [0, 0.02, 0.60], offset: [4.15, 1.05, 5.45] }
-    : { center: [0, 0.59, 1.33], offset: [4.35, 2.38, 6.5] },
+    : { center: [0, 0.59, 1.33], offset: [3.92, 2.15, 5.85], minAspect: 1.33 },
   finishes: [
     {
       selector: '.awning-profile-finish',

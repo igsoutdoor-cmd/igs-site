@@ -1,6 +1,6 @@
-import { buildSurroundings, footprint } from './viewer-architecture.js?v=district-20261212';
+import { buildSurroundings, footprint } from './viewer-architecture.js?v=vista-20261212';
 import { installLightPool } from './viewer-lights.js?v=terrace-20261212';
-import { addGuests } from './viewer-people.js?v=atelier-20261212';
+import { addGuests } from './viewer-people.js?v=vista-20261212';
 import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, RepeatWrapping, RoundedBoxGeometry, SphereGeometry, SRGBColorSpace, Vector3,
@@ -100,6 +100,8 @@ export function locationPicker(stage, t, choose) {
   stage.append(panel);
   return {
     hide() { panel.hidden = true; },
+    get id() { return select.value; },
+    get first() { return select.options[1].value; },
     get weather() { return conditions.hidden ? 'day' : weather.value; },
     sync(kind) {
       setWeatherOptions(kind);
@@ -150,6 +152,49 @@ function wash(ctx, width, height, colors) {
 // bearings 103–257°, using gradient-based lighting and stylised snow/colour.
 // Height and view angle are art-directed for the scene, not a surveyed view.
 let alatau;
+export function prepareBackdrop() {
+  if (alatau) return;
+  alatau = new Image();
+  alatau.decoding = 'async';
+  alatau.src = new URL('./assets/ile-alatau.webp', import.meta.url).href;
+}
+
+// Neighbouring locations often use the very same 4K sky. Keep one GPU
+// texture per visible/cached horizon, released with its last environment.
+const skies = new Map();
+function acquireSky(city, weather, crest, invalidate) {
+  prepareBackdrop();
+  const key = [city, weather, crest].join('/');
+  let sky = skies.get(key);
+  if (!sky) {
+    function paint(ctx, w, h) {
+      let seed = 37945;
+      const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      skyline(ctx, w, h, city, random, weather, crest);
+    }
+    const map = texture(4096, 1024, paint);
+    function refresh() {
+      const image = map.image;
+      paint(image.getContext('2d'), image.width, image.height);
+      map.needsUpdate = true;
+      invalidate();
+    }
+    if (!alatau.complete) alatau.addEventListener('load', refresh, { once: true });
+    sky = { map, refresh, users: 0 };
+    skies.set(key, sky);
+  }
+  sky.users++;
+  return {
+    map: sky.map,
+    release() {
+      if (--sky.users) return;
+      alatau.removeEventListener('load', sky.refresh);
+      sky.map.dispose();
+      skies.delete(key);
+    },
+  };
+}
+
 // A continuous panorama on a distant drum. Nearby features are true geometry.
 function skyline(ctx, w, h, city, random, weather, crest) {
   wash(ctx, w, h, [[0, '#5393c5'], [.33, '#b0d4ec'], [.46, '#e3edf0'], [1, '#e0d5b8']]);
@@ -212,6 +257,13 @@ function skyline(ctx, w, h, city, random, weather, crest) {
       ctx.fill();
     }
   }
+  // Diffuse the edges of the backdrop where the far foothills meet town.
+  const haze = ctx.createLinearGradient(0, .34 * h, 0, .63 * h);
+  haze.addColorStop(0, '#fffbef00');
+  haze.addColorStop(.52, '#fffbef66');
+  haze.addColorStop(1, '#d9e6ed00');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, w, h);
   if (weather === 'night') {
     ctx.fillStyle = '#061326cc';
     ctx.fillRect(0, 0, w, h);
@@ -226,7 +278,21 @@ function skyline(ctx, w, h, city, random, weather, crest) {
   }
 }
 
-function surface(ctx, w, h, wood, random) {
+// Share the painted tile, with independent UV transforms per deck and
+// sheltered area. Clone only the texture descriptor, not the 768px image.
+const floorTiles = new Map();
+function flooring(wood, rx, ry) {
+  if (!floorTiles.has(wood)) {
+    floorTiles.set(wood, texture(768, 768, (ctx, w, h) => surface(ctx, w, h, wood)));
+  }
+  const tile = floorTiles.get(wood).clone();
+  tile.repeat.set(rx, ry);
+  return tile;
+}
+
+function surface(ctx, w, h, wood) {
+  let seed = 56847;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   ctx.fillStyle = wood ? '#b79473' : '#d4ccbe';
   ctx.fillRect(0, 0, w, h);
   for (let i = 0; i < 13500; i++) {
@@ -240,7 +306,26 @@ function surface(ctx, w, h, wood, random) {
     if (wood) {
       ctx.fillStyle = i % 2 ? '#6339180e' : '#f8dcb31e';
       ctx.fillRect(i * step, 0, step, h);
-    } else ctx.fillRect(0, i * step, w, 1.5);
+      // Fine, gently wandering fibres and staggered end joints. Match
+      // the two ends of the tile so long terraces repeat without a seam.
+      for (let j = 0; j < 34; j++) {
+        const x = (i + .08 + .84 * random()) * step;
+        ctx.strokeStyle = j % 3 ? '#592d120f' : '#ffecce31';
+        ctx.beginPath();
+        for (let row = 0; row <= 32; row++) {
+          const t = Math.PI * row / 16;
+          ctx.lineTo(x + Math.sin(t + i) * 2.25 + Math.sin(3 * t + x * .17), h * row / 32);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#4a2d1f45';
+      ctx.fillRect(i * step, h * ((i * .382) % 1), step, 1.6);
+    } else {
+      ctx.fillRect(0, i * step, w, 1.5);
+      ctx.fillStyle = '#fff7e7a0';
+      ctx.fillRect(i * step + 1.5, 0, 1, h);
+      ctx.fillRect(0, i * step + 1.5, w, 1);
+    }
   }
 }
 
@@ -314,12 +399,37 @@ function precipitation(root, weather, kind, random, house) {
   };
 }
 
+// Scene transforms are affine. Bake the vertex attributes in one tight
+// pass, with the inverse transpose for normals on non-uniformly scaled
+// pieces. This loop also handles the large first batch before JIT warmup.
+function bakeVertices(part, target, start) {
+  const source = part.geometry.attributes;
+  const positions = source.position.array, normals = source.normal.array;
+  const out = target.position.array, directions = target.normal.array;
+  const m = part.matrixWorld.elements;
+  const n = part.normalMatrix.getNormalMatrix(part.matrixWorld).elements;
+  target.uv.array.set(source.uv.array, start * 2);
+  for (let i = 0, j = start * 3; i < positions.length; i += 3, j += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    out[j]     = m[0] * x + m[4] * y + m[8]  * z + m[12];
+    out[j + 1] = m[1] * x + m[5] * y + m[9]  * z + m[13];
+    out[j + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const a = normals[i], b = normals[i + 1], c = normals[i + 2];
+    const nx = n[0] * a + n[3] * b + n[6] * c;
+    const ny = n[1] * a + n[4] * b + n[7] * c;
+    const nz = n[2] * a + n[5] * b + n[8] * c;
+    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    directions[j] = nx * scale;
+    directions[j + 1] = ny * scale;
+    directions[j + 2] = nz * scale;
+  }
+}
+
 // Static scenery is merged by material so a tree, for instance, costs only
 // a handful of draws, rather than one draw per leaf. Use the bundled types.
 export function batch(root) {
   const batches = new Map();
   root.updateMatrixWorld();
-  const scratch = new Vector3();
   root.traverse(part => {
     if (!part.isMesh || part.material.transparent) return;
     const key = part.material.id * 4 + Number(part.castShadow) * 2 + Number(part.receiveShadow);
@@ -330,34 +440,34 @@ export function batch(root) {
     if (parts.length === 1) continue;
     const count = parts.reduce((n, p) => n + p.geometry.attributes.position.count, 0);
     const result = new PlaneGeometry();
-    const Attribute = result.attributes.position.constructor;
+    // The bundled build exposes BufferAttribute through its typed subclasses.
+    // Use the base class so the index buffer keeps its 16/32-bit type and
+    // we don't copy the newly allocated arrays again in the constructor.
+    const Attribute = Object.getPrototypeOf(result.index.constructor);
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
       result.setAttribute(name, new Attribute(new Float32Array(count * size), size));
     }
-    const indices = [];
+    const size = parts.reduce((n, { geometry }) => n + (geometry.index?.count ?? geometry.attributes.position.count), 0);
+    const IndexArray = count > 65535 ? Uint32Array : Uint16Array;
+    const indices = new IndexArray(size);
+    let cursor = 0;
     let start = 0;
     for (const part of parts) {
       // Transform straight into the final buffer. Cloning thousands of
       // identical grass and leaf geometries would stall the transition.
       const { geometry } = part;
-      const { position, normal, uv } = geometry.attributes;
-      const basis = part.normalMatrix.getNormalMatrix(part.matrixWorld);
-      result.attributes.uv.array.set(uv.array, start * 2);
-      for (let j = 0; j < position.count; j++) {
-        scratch.fromBufferAttribute(position, j).applyMatrix4(part.matrixWorld)
-          .toArray(result.attributes.position.array, (start + j) * 3);
-        scratch.fromBufferAttribute(normal, j).applyNormalMatrix(basis)
-          .toArray(result.attributes.normal.array, (start + j) * 3);
-      }
+      const { position } = geometry.attributes;
+      bakeVertices(part, result.attributes, start);
       if (geometry.index) {
-        for (const i of geometry.index.array) indices.push(start + i);
+        const source = geometry.index.array;
+        for (let i = 0; i < source.length; i++) indices[cursor++] = start + source[i];
       } else {
-        for (let i = 0; i < geometry.attributes.position.count; i++) indices.push(start + i);
+        for (let i = 0; i < position.count; i++) indices[cursor++] = start + i;
       }
       start += geometry.attributes.position.count;
       part.removeFromParent();
     }
-    result.setIndex(indices);
+    result.setIndex(new Attribute(indices, 1));
     const mesh = new Mesh(result, parts[0].material);
     mesh.castShadow = parts[0].castShadow;
     mesh.receiveShadow = parts[0].receiveShadow;
@@ -427,25 +537,9 @@ export function makeLocation(kind, id, invalidate, weather, product) {
       }
     }),
   });
-  if (!alatau) {
-    alatau = new Image();
-    alatau.src = new URL('./assets/ile-alatau.webp', import.meta.url).href;
-  }
-  function skyTexture() {
-    let skySeed = 37945;
-    const skyRandom = () => ((skySeed = (Math.imul(skySeed, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const crest = courtyard ? .354 : portal ? .327 : .317;
-    return texture(4096, 1024, (ctx, w, h) => skyline(ctx, w, h, city, skyRandom, weather, crest));
-  }
-  const canvas = new MeshBasicMaterial({ side: 1, map: skyTexture() });
-  function refreshSky() {
-    canvas.map.dispose();
-    canvas.map = skyTexture();
-    invalidate();
-  }
-  if (!alatau.complete) alatau.addEventListener('load', refreshSky, { once: true });
-  const groundMap = texture(768, 768, (ctx, w, h) => surface(ctx, w, h, wood, random),
-    site.width / 2.4, site.depth / 2.4);
+  const sky = acquireSky(city, weather, courtyard ? .354 : portal ? .327 : .317, invalidate);
+  const canvas = new MeshBasicMaterial({ side: 1, map: sky.map });
+  const groundMap = flooring(wood, site.width / 2.4, site.depth / 2.4);
   const ground = stone(rain ? '#7c878c' : id === 'parking' && !snow ? '#737c83' : '#ffffff', {
     map: snow ? null : groundMap, bumpMap: groundMap, bumpScale: .002,
     roughness: rain ? .53 : .81, metalness: rain ? .04 : 0,
@@ -461,8 +555,14 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     parent.add(mesh);
     return mesh;
   }
+  const profiles = new Map();
   function block(parent, mat, x, y, z, w, h, d, radius = 0) {
-    const geometry = radius ? new RoundedBoxGeometry(w, h, d, 1, radius) : cube;
+    let geometry = cube;
+    if (radius) {
+      const key = [w, h, d, radius].join('/');
+      if (!profiles.has(key)) profiles.set(key, new RoundedBoxGeometry(w, h, d, 1, radius));
+      geometry = profiles.get(key);
+    }
     const part = add(parent, geometry, mat, x, y, z);
     if (!radius) part.scale.set(w, h, d);
     return part;
@@ -727,20 +827,35 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   }
 
   function pool() {
-    const water = stone('#89dbdf', {
-      roughness: .2, metalness: .16,
-      map: texture(384, 384, (ctx, w, h) => {
-        ctx.fillStyle = '#54b6c8';
-        ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 1100; i++) {
-          ctx.strokeStyle = i % 2 ? '#ecfdfb55' : '#136b8233';
-          ctx.beginPath();
-          ctx.ellipse(random() * w, random() * h, random() * 25, random() * 12, random() * 6, 0, Math.PI * 2);
-          ctx.stroke();
+    const waves = texture(256, 256, (ctx, w, h) => {
+      const image = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        const v = y / h * Math.PI * 2;
+        for (let x = 0; x < w; x++) {
+          const u = x / w * Math.PI * 2;
+          const a = Math.sin(4 * u + 2 * v + 1.6 * Math.sin(3 * v - u));
+          const b = Math.cos(5 * v - u + 1.7 * Math.cos(3 * u + v));
+          const ripple = .5 + .25 * (a + b);
+          const glint = 1 / (1 + 42 * (a - b) ** 2);
+          const n = 4 * (y * w + x);
+          image.data[n] = 48 + ripple * 27 + glint * 68;
+          image.data[n + 1] = 147 + ripple * 31 + glint * 43;
+          image.data[n + 2] = 158 + ripple * 34 + glint * 39;
+          image.data[n + 3] = 255;
         }
-      }, 2, 5),
+      }
+      ctx.putImageData(image, 0, 0);
+    }, 2, 5);
+    const surface = waves.clone();
+    surface.repeat.set(3.17, 8.65);
+    const water = stone('#e0f5ff', {
+      roughness: rain ? .31 : .16, metalness: .18, envMapIntensity: 1.5,
+      map: waves, bumpMap: surface, bumpScale: .011,
     });
-    ripples = water.map.offset;
+    ripples = time => {
+      waves.offset.set(time * .018, .025 * Math.sin(time * .89));
+      surface.offset.set(-time * .032, time * .023);
+    };
     const basin = at(4.56, awning ? 5.71 : 2.49);
     block(basin, plaster, 0, .014, 0, 4.47, .03, 11.42);
     const plane = add(basin, new PlaneGeometry(4.03, 11), water, 0, .032, 0, false);
@@ -817,37 +932,55 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     // with a lower plinth to close the view from steep camera angles.
     const street = add(root, new PlaneGeometry(65, 65), stone('#879399'), 0, -9.8, 0, false);
     street.rotation.x = -Math.PI / 2;
-    const towers = ['#a3bac6', '#d5cbbd', '#bbc3c8'].map(color => stone(color, {
-      roughness: .4, metalness: .09,
-      map: texture(512, 1024, (ctx, w, h) => {
+    const towers = ['#b5c9d3', '#d9d2c6', '#c2cdd1'].map((color, style) => {
+      const facade = texture(256, 512, (ctx, w, h) => {
         wash(ctx, w, h, [[0, '#f6fafb'], [.55, '#bdcbd4'], [1, '#91a2ad']]);
-        for (let y = 10; y < h; y += 46) {
-          ctx.fillStyle = '#ffffff88';
-          ctx.fillRect(0, y, w, 6);
-          for (let x = 6; x < w; x += 46) {
-            ctx.fillStyle = ['#263e5488', '#99b5c582', '#354f61a0', '#f6e5c07a'][Math.floor(random() * 4)];
-            ctx.fillRect(x, y + 10, 40, 30);
+        const pitch = h / (7 + style);
+        const bay = w / (4 + style);
+        for (let y = 0; y < h - 1; y += pitch) {
+          ctx.fillStyle = '#1b324166';
+          ctx.fillRect(0, y, w, 7);
+          ctx.fillStyle = '#ffffffdb';
+          ctx.fillRect(0, y, w, 3);
+          for (let x = 0; x < w - 1; x += bay) {
+            const light = night && random() < .24;
+            const pad = style === 1 ? 7 : 2;
+            const pane = ctx.createLinearGradient(0, y + 7, 0, y + pitch - 9);
+            pane.addColorStop(0, light ? '#e3aa6b' : '#7590a7');
+            pane.addColorStop(1, light ? '#ffdda2' : random() < .5 ? '#41566b' : '#506877');
+            ctx.fillStyle = pane;
+            ctx.fillRect(x + pad, y + 7, bay - 2 * pad, pitch - 16);
+            ctx.fillStyle = '#fff5d638';
+            ctx.fillRect(x + pad, y + 7, bay - 2 * pad, random() * .47 * pitch);
+            ctx.fillStyle = '#35495bae';
+            ctx.fillRect(x + bay * .46, y + 7, 1.7, pitch - 16);
           }
         }
-      }),
-    }));
-    if (night) {
-      for (const tower of towers) {
-        tower.emissive.set('#b18449');
-        tower.emissiveMap = tower.map;
-      }
-    }
+      });
+      return stone(color, {
+        map: facade, roughness: .47, metalness: .13,
+        ...(night && { emissiveMap: facade, emissive: '#ab7847' }),
+      });
+    });
     for (let i = 0; i < 24; i++) {
       const angle = i * Math.PI / 12;
       const radius = 20 + random() * 4;
-      const h = 8.52 + random() * 2.39;
-      const w = 3.4 + random() * 1.6;
-      const tower = add(root, cube, towers[i % 3], Math.sin(angle) * radius, h / 2 - 9.8, Math.cos(angle) * radius, false);
-      tower.scale.set(w, h, w);
-      const parapet = add(root, cube, plaster, tower.position.x, h - 9.8, tower.position.z, false);
-      parapet.scale.set(w + .1, .1, w + .1);
-      const core = add(root, cube, dark, tower.position.x, h - 9.58, tower.position.z, false);
-      core.scale.set(w * .32, .43, w * .41);
+      const h = 7.2 + random() * 4.1;
+      const w = 3.15 + random() * 1.55;
+      const d = w * (.67 + .35 * random());
+      const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
+      const top = h - 9.8;
+      const volume = (mat, y, width, height, depth, dx = 0) =>
+        add(root, cube, mat, x + dx, y, z, false).scale.set(width, height, depth);
+      volume(towers[i % 3], top - h / 2, w, h, d);
+      volume(plaster, top, w + .12, .105, d + .12);
+      volume(dark, top + .22, w * .32, .43, d * .41, w * .17);
+      if (i % 3 === 0) {
+        for (let n = 1; n < 7; n++) volume(ivory, top - h * n / 7, w + .17, .063, d + .17);
+      } else if (i % 3 === 1) {
+        volume(towers[2], top - h * .58, w * .38, h * .84, d * .82, -w * .64);
+        volume(plaster, top - h * .16, w * .42, .1, d * .86, -w * .64);
+      }
     }
   }
 
@@ -921,6 +1054,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     }
   }
   batch(root);
+  profiles.clear();
   const guests = kitchen ? product.guests(root, id, weather)
     : addGuests(root, portal ? 'standalone' : kind, id, weather, z0, house);
   const falling = rain || snow ? precipitation(root, weather, portal ? 'standalone' : kind, random, house) : null;
@@ -928,7 +1062,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
   // the roof edge / slat tilt; a lowered side screen cuts the windy margin.
   let cover;
   if (falling && !kitchen && (courtyard || portal)) {
-    const boards = texture(768, 768, (ctx, w, h) => surface(ctx, w, h, true, random), 1.6, 1.1);
+    const boards = flooring(true, 1.6, 1.1);
     const dry = stone('#ebd8c0', { map: boards, roughness: .84, transparent: true, depthWrite: false });
     const patch = add(root, new PlaneGeometry(1, 1), dry, 0, -.0003, 0, false);
     patch.rotation.x = -Math.PI / 2;
@@ -952,19 +1086,19 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     group, house, setLighting, wall: awning || portal || (kitchen && id === 'veranda'),
     animate(time, camera, progress, screen = 0) {
       guests(time, progress);
-      ripples?.set(time * .024, .02 * Math.sin(time * 1.06));
+      ripples?.(time);
       falling?.(time, camera, progress, screen);
       cover?.(progress, screen);
     },
     dispose() {
-      alatau.removeEventListener('load', refreshSky);
+      sky.release();
       group.removeFromParent();
       const resources = new Set();
       root.traverse(part => {
         if (!part.isMesh) return;
         resources.add(part.geometry);
         resources.add(part.material);
-        if (part.material.map) resources.add(part.material.map);
+        if (part.material.map && part.material.map !== sky.map) resources.add(part.material.map);
         if (part.material.bumpMap) resources.add(part.material.bumpMap);
       });
       for (const resource of resources) resource.dispose();

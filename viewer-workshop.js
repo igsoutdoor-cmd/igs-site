@@ -4,7 +4,7 @@ import {
   CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, RoundedBoxGeometry,
   SphereGeometry, SRGBColorSpace, Vector3,
 } from './assets/vendor/three-awning-0.183.2.min.js';
-export { batch } from './viewer-locations.js?v=patio-20261212';
+export { batch } from './viewer-locations.js?v=vista-20261212';
 
 export const sides = [-1, 1];
 export const turn = Math.PI / 2;

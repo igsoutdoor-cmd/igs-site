@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=district-20261212';
-import { makePergola, paintPergolaFabric } from './pergola-models.js?v=terrace-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { makePergola, paintPergolaFabric } from './pergola-models.js?v=vista-20261212';
 
 const models = [
   {
@@ -67,7 +67,7 @@ if (section) initViewer(section, {
     ],
   },
   makeModel: makePergola,
-  view: () => ({ center: [0, 1.26, 0], offset: [4.65, 2.62, 6.8], minAspect: 1.27 }),
+  view: () => ({ center: [0, 1.01, 0], offset: [4.65, 2.62, 6.8], minAspect: 1.27 }),
   shadow: { width: 6.7, depth: 6.05, y: -.07, z: .02 },
   initialProgress: 0,
   initialTarget: 0,

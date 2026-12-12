@@ -1,18 +1,10 @@
-.pergola-viewer {
-  scroll-margin-top: .4rem;
-}
-
 .pergola-viewer .awning-model-tabs {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
 .pergola-viewer .awning-model-tab {
   min-height: 44px;
   padding-inline: .4rem;
-}
-
-.pergola-viewer .awning-finishes {
-  margin-bottom: .65rem;
 }
 
 .pergola-profile .awning-finish-choices fieldset {
@@ -23,16 +15,12 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.pergola-viewer .awning-finish-choices label {
-  min-height: 44px;
-}
-
 .pergola-viewer .awning-viewer-fallback {
   background: #f1eee7;
 }
 
-@media (max-width: 900px) {
-  .pergola-viewer .awning-stage {
-    height: clamp(365px, 68vw, 585px);
-  }
+@media (min-width: 1160px) and (min-height: 745px) {
+  .pergola-viewer .awning-description h3 {font-size:clamp(1.8rem,2.2vw,2.4rem)}
+  .pergola-viewer .awning-model-spec li {padding:.55rem 0}
+  .pergola-viewer .awning-model-price {font-size:clamp(1.8rem,2.25vw,2.2rem)}
 }

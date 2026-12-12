@@ -1,5 +1,5 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=patio-20261212';
-import { makeGlazing } from './glazing-models.js?v=patio-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { makeGlazing } from './glazing-models.js?v=vista-20261212';
 
 const framedPrice = ['250 000 ₸/м²', '250 000 ₸/м²', '250,000 ₸/m²'];
 const framelessPrice = ['150 000 ₸/м²', '150 000 ₸/м²', '150,000 ₸/m²'];
@@ -95,10 +95,10 @@ if (section) {
     makeModel: kind => makeGlazing(kind, choices),
     view: kind => kind === 'panorama'
       ? { center: [0, 1.29, .08], offset: [3.98, 2.44, 6.82], minAspect: 1.15 }
-      : { center: [0, 1.24, 1.43], offset: [2.16, 1.16, 5.36], minAspect: 1.15 },
+      : { center: [.12, 1.18, 1.43], offset: [2.16, 1.16, 5.36], minAspect: 1.15 },
     locationView: kind => kind === 'panorama'
       ? { center: [0, 1.3, .08], offset: [4.52, 2.09, 7.2], minAspect: 1.18 }
-      : { center: [0, 1.24, 1.43], offset: [2.29, 1.18, 5.97], minAspect: 1.13 },
+      : { center: [.12, 1.18, 1.43], offset: [2.29, 1.18, 5.97], minAspect: 1.13 },
     shadow: { width: 6.2, depth: 4.9, y: -.021, z: .58 },
     initialProgress: 0, initialTarget: 0,
     finishes: [{
