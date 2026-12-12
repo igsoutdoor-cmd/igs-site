@@ -18,6 +18,9 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <link rel="stylesheet" href="enhancements.css?v=desktop-product-hero-20261210">
 <link rel="stylesheet" href="winter.css?v=mobile-alignment-20261201">
 <script defer src="winter.js?v=hat-20261201"></script>
+<link rel="stylesheet" href="awning-viewer.css?v=terrace-20261212">
+<link rel="stylesheet" href="atelier-viewer.css?v=atelier-20261212">
+<script type="module" src="kitchen-viewer.js?v=atelier-20261212"></script>
 </head>
 <body class="product-page">
 <!-- Google Tag Manager (noscript) -->
@@ -42,7 +45,41 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <p class="eyebrow light">OUTDOOR-КУХНЯ IGS</p>
 <h1>Готовка становится<br>частью террасы.</h1>
 <p>Тёмная модульная кухня с пятью функциональными зонами — как отдельный продукт или часть комплексного решения.</p>
+<a class="awning-viewer-jump" href="#kitchen-3d" data-awning-label="jump">Посмотреть в 3D</a>
 </div>
+</section>
+<section class="section-pad awning-viewer kitchen-viewer" id="kitchen-3d" aria-labelledby="kitchen-viewer-heading">
+  <div class="awning-viewer-heading">
+    <p class="eyebrow" data-awning-label="eyebrow">Конструкция в деталях</p>
+    <h2 id="kitchen-viewer-heading" data-awning-label="heading">Уличная кухня в 3D</h2>
+  </div>
+  <div class="awning-viewer-grid">
+    <div class="awning-stage">
+      <canvas tabindex="0" aria-label="Интерактивная модель кухни" hidden></canvas>
+      <p class="awning-viewer-fallback" data-awning-label="fallback" hidden>3D недоступно в этом браузере. Фото и видео есть ниже.</p>
+      <noscript><p class="awning-viewer-fallback">Для просмотра модели включите JavaScript.</p></noscript>
+      <p class="awning-viewer-hint" data-awning-label="controls" hidden>Перетащите, чтобы повернуть</p>
+      <div class="awning-view-actions" hidden>
+        <button type="button" data-view-action="zoomOut" aria-label="Отдалить">−</button>
+        <button type="button" data-view-action="zoomIn" aria-label="Приблизить">+</button>
+        <button type="button" data-view-action="reset" aria-label="Вернуть исходный ракурс">↺</button>
+      </div>
+    </div>
+    <div class="awning-description">
+      <div class="awning-model-panel">
+        <div class="awning-model-text" aria-live="polite">
+          <h3>Кухня IGS</h3>
+          <p class="awning-model-copy">Слева — мойка с гибким смесителем и холодильник. В центре — гриль с вертелом. Справа — рабочая поверхность.</p>
+          <ul class="awning-model-spec">
+            <li class="awning-model-use">Прямая компоновка</li>
+            <li class="awning-model-detail">Цена за полный комплект</li>
+            <li><strong class="awning-model-price">2 500 000 ₸</strong></li>
+          </ul>
+        </div>
+        <button type="button" class="awning-motion-button" hidden>Открыть гриль</button>
+      </div>
+    </div>
+  </div>
 </section>
 <section class="section-pad detail-grid reveal">
 <div>

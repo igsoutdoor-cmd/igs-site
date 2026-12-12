@@ -1,0 +1,69 @@
+/* Only the two atelier viewers; the existing product pages keep their layout. */
+.glazing-viewer .awning-model-tabs,
+.glazing-options > div,
+.glazing-profile .awning-finish-choices fieldset{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.glazing-viewer .awning-model-tabs{margin-bottom:.76rem}
+.glazing-options{
+  width:100%;
+  display:grid;
+  gap:.38rem;
+  margin-bottom:1rem;
+}
+.glazing-viewer:not([data-ready]) .glazing-options,
+.glazing-viewer:not([data-kind="sliding"]) .glazing-options,
+.glazing-viewer[data-kind="panorama"] li:has(.awning-model-price){display:none}
+.glazing-options > div{
+  border:1px solid var(--viewer-line);
+  border-radius:999px;
+  padding:.14rem;
+  background:#eeebe3;
+}
+.glazing-options button{
+  min-height:34px;
+  padding:.26rem .1rem;
+  border-radius:999px;
+  border:1px solid transparent;
+  font-size:.745rem;
+  font-weight:550;
+  line-height:1.23;
+  background:transparent;
+}
+.glazing-options button[aria-pressed="true"]{
+  background:#fffefa;
+  border-color:#d9d2c3;
+  box-shadow:0 1px 3px #46352010;
+}
+.glazing-options button:hover{border-color:#a39376}
+.glazing-viewer .awning-model-spec{margin:.8rem 0}
+.glazing-viewer .awning-model-spec li{padding:.47rem 0}
+.glazing-viewer .awning-model-price{padding:.1rem 0}
+.glazing-viewer .awning-model-copy{line-height:1.46}
+.glazing-viewer .awning-model-text,
+.kitchen-viewer .awning-model-text{width:100%}
+.glazing-viewer .awning-ral-note{margin:.54rem 0 1rem}
+.glazing-viewer .awning-description{padding:clamp(1rem,1.9vw,1.9rem)}
+.kitchen-viewer .awning-viewer-hint{
+  background:#fcfaf5eb;
+  padding:.42rem .76rem;
+  border-radius:999px;
+  color:var(--viewer-ink);
+}
+@media(min-width:901px){
+  .glazing-viewer .awning-viewer-grid{grid-template-columns:minmax(0,2.15fr) minmax(322px,1fr)}
+  .glazing-viewer .awning-stage{min-height:clamp(605px,50vw,715px)}
+  .glazing-viewer .awning-description h3{font-size:clamp(1.65rem,2.1vw,2.32rem)}
+  .glazing-viewer .awning-model-copy{font-size:.935rem}
+}
+@media(max-width:900px){
+  .glazing-viewer .awning-model-tab,.glazing-options button{min-height:40px}
+  .glazing-viewer .awning-model-text{margin-top:1.25rem}
+}
+@media(max-width:425px){
+  .kitchen-viewer .viewer-locations.has-weather label{font-size:.68rem}
+}
+@media(max-width:360px){
+  .kitchen-viewer .viewer-locations.has-weather label{font-size:.61rem}
+}
