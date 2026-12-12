@@ -399,12 +399,37 @@ function precipitation(root, weather, kind, random, house) {
   };
 }
 
+// Scene transforms are affine. Bake the vertex attributes in one tight
+// pass, with the inverse transpose for normals on non-uniformly scaled
+// pieces. This loop also handles the large first batch before JIT warmup.
+function bakeVertices(part, target, start) {
+  const source = part.geometry.attributes;
+  const positions = source.position.array, normals = source.normal.array;
+  const out = target.position.array, directions = target.normal.array;
+  const m = part.matrixWorld.elements;
+  const n = part.normalMatrix.getNormalMatrix(part.matrixWorld).elements;
+  target.uv.array.set(source.uv.array, start * 2);
+  for (let i = 0, j = start * 3; i < positions.length; i += 3, j += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    out[j]     = m[0] * x + m[4] * y + m[8]  * z + m[12];
+    out[j + 1] = m[1] * x + m[5] * y + m[9]  * z + m[13];
+    out[j + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const a = normals[i], b = normals[i + 1], c = normals[i + 2];
+    const nx = n[0] * a + n[3] * b + n[6] * c;
+    const ny = n[1] * a + n[4] * b + n[7] * c;
+    const nz = n[2] * a + n[5] * b + n[8] * c;
+    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    directions[j] = nx * scale;
+    directions[j + 1] = ny * scale;
+    directions[j + 2] = nz * scale;
+  }
+}
+
 // Static scenery is merged by material so a tree, for instance, costs only
 // a handful of draws, rather than one draw per leaf. Use the bundled types.
 export function batch(root) {
   const batches = new Map();
   root.updateMatrixWorld();
-  const scratch = new Vector3();
   root.traverse(part => {
     if (!part.isMesh || part.material.transparent) return;
     const key = part.material.id * 4 + Number(part.castShadow) * 2 + Number(part.receiveShadow);
@@ -431,15 +456,8 @@ export function batch(root) {
       // Transform straight into the final buffer. Cloning thousands of
       // identical grass and leaf geometries would stall the transition.
       const { geometry } = part;
-      const { position, normal, uv } = geometry.attributes;
-      const basis = part.normalMatrix.getNormalMatrix(part.matrixWorld);
-      result.attributes.uv.array.set(uv.array, start * 2);
-      for (let j = 0; j < position.count; j++) {
-        scratch.fromBufferAttribute(position, j).applyMatrix4(part.matrixWorld)
-          .toArray(result.attributes.position.array, (start + j) * 3);
-        scratch.fromBufferAttribute(normal, j).applyNormalMatrix(basis)
-          .toArray(result.attributes.normal.array, (start + j) * 3);
-      }
+      const { position } = geometry.attributes;
+      bakeVertices(part, result.attributes, start);
       if (geometry.index) {
         const source = geometry.index.array;
         for (let i = 0; i < source.length; i++) indices[cursor++] = start + source[i];
@@ -537,8 +555,14 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     parent.add(mesh);
     return mesh;
   }
+  const profiles = new Map();
   function block(parent, mat, x, y, z, w, h, d, radius = 0) {
-    const geometry = radius ? new RoundedBoxGeometry(w, h, d, 1, radius) : cube;
+    let geometry = cube;
+    if (radius) {
+      const key = [w, h, d, radius].join('/');
+      if (!profiles.has(key)) profiles.set(key, new RoundedBoxGeometry(w, h, d, 1, radius));
+      geometry = profiles.get(key);
+    }
     const part = add(parent, geometry, mat, x, y, z);
     if (!radius) part.scale.set(w, h, d);
     return part;
@@ -1030,6 +1054,7 @@ export function makeLocation(kind, id, invalidate, weather, product) {
     }
   }
   batch(root);
+  profiles.clear();
   const guests = kitchen ? product.guests(root, id, weather)
     : addGuests(root, portal ? 'standalone' : kind, id, weather, z0, house);
   const falling = rain || snow ? precipitation(root, weather, portal ? 'standalone' : kind, random, house) : null;
