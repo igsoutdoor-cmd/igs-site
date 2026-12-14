@@ -69,7 +69,9 @@ export function locationPicker(stage, t, choose) {
   };
   const weatherIds = Object.keys(options);
   function setWeatherOptions(kind) {
-    const ids = kind === 'kitchen' ? ['day', 'night'] : weatherIds;
+    const isAwning = kind === 'cassette' || kind === 'open' || kind === 'window';
+    const ids = kind === 'kitchen' ? ['day', 'night']
+      : isAwning ? ['day', 'night', 'rain'] : weatherIds;
     if (weather.length === ids.length) return;
     const previous = weather.value;
     weather.replaceChildren(...ids.map(id => new Option(t(options[id]), id)));
