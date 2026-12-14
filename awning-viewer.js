@@ -1,4 +1,4 @@
-import { initViewer, viewerLabels } from './product-viewer.js?v=vista-20261212';
+import { initViewer, viewerLabels } from './product-viewer.js?v=awning-weather-20261214';
 import { makeAwning } from './awning-models.js?v=vista-20261212';
 import { dicksonMotifs, dicksonSolids, dicksonStripes } from './awning-dickson-fabrics.js';
 import { solidFabrics, stripedFabrics } from './awning-fabrics.js';
