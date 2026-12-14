@@ -4,7 +4,7 @@ import {
   Scene, Spherical, Vector3, WebGLRenderer,
 } from './assets/vendor/three-awning-0.183.2.min.js';
 
-import { installedView, locationPicker, makeLocation, prepareBackdrop } from './viewer-locations.js?v=vista-20261212';
+import { installedView, locationPicker, makeLocation, prepareBackdrop } from './viewer-locations.js?v=awning-weather-20261214';
 
 export const viewerLabels = {
   lightOn: ['Включить свет', 'Жарықты қосу', 'Turn lights on'],
